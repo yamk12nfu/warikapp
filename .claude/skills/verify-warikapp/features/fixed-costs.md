@@ -35,7 +35,7 @@ Preconditions:
 - **テンプレートを編集する。** 詳細の `#fixed-cost-amount` を `51000` にして `$V pw click "getByRole('button', { name: '変更を保存する' })"`。テンプレート金額は `51000` になるが、当月の支出金額は `50000` のまま。画面と DB の支出行を両方確認する。
 - **来月分のみを作り、停止する。** 一覧に戻り「固定費を追加」から別のマーカー名 `"$MARK 来月会費"` と金額 `3000` を入力する。`$V pw click "getByLabel('来月分から')"` を選んで登録する。一覧は「開始前」で当月の `expenses` 行はない。詳細で `$V pw click "getByRole('button', { name: 'この固定費を停止' })"` → `$V pw click "getByRole('button', { name: '停止する' })"` と進み、一覧の停止済みセクションに「停止」と表示される。
 - **削除済み月を再計上しない。** `$MARK 家賃` の固定費詳細から履歴の「支出を見る」を開き、支出詳細で `$V pw click "getByRole('button', { name: '削除' })"` → `$V pw dialog-accept`。固定費詳細へ戻りテンプレート金額を `52000` にして「変更を保存する」。一覧は「削除済み」のまま、`npx convex data expenses --limit 10 --order desc | grep -F "$MARK 家賃"` に同じ `fixedCost.id` / `fixedCost.month` の行が1件だけあり `deletedAt` が付いている。
-- **Proof。** `$E` に各画面の snapshot / screenshot、`03-db-fixedCosts.txt`、`04-db-expenses.txt`、`marker.txt` と、使用した入口・feature ID を記した `README.txt` を残す。
+- **Proof。** `$E` に各画面の snapshot / screenshot、`03-db-fixedCosts.jsonl`、`04-db-expenses.jsonl`、`marker.txt` と、使用した入口・feature ID を記した `README.txt` を残す。
 
 ## Gotchas
 
