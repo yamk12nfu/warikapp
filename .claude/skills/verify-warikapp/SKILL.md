@@ -53,7 +53,7 @@ $V login
   WARIKAPP_VERIFY_EXTERNAL_ID=warikapp-verify-stack-partner-0113 $V login
   $V pw state-save .verify-run/user-b.json
   # 1 人目に戻る
-  $V pw cookie-clear; $V pw state-load .verify-run/user-a.json; $V pw goto http://localhost:3100/
+  $V pw cookie-clear; $V pw state-load .verify-run/user-a.json; $V pw goto "http://localhost:${VERIFY_PORT:-3100}/"
   ```
 
 - `login` は着地が `/setup` なら世帯を自動で作る。存在しない external_id を渡すと、新しいユーザーとその人だけの世帯ができてしまい、既定の世帯の相手にはならない(`created the verification user's own household` が出たらこれ)。招待コードでの参加を検証するときは `login` を使わず、features/setup-household.md のとおり `clerk-login-url.mjs` で URL だけ取る。

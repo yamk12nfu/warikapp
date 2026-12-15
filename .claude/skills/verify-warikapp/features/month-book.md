@@ -27,7 +27,7 @@ Preconditions:
 - **分類の反映。** expense-detail.md の「分類を変える」を行ってから `$V pw reload` すると、分類別内訳の該当分類に金額が移る。
 - **前後の月。** 前の月リンクを `$V pw click "getByRole('link', { name: /前/ })"`(正確な名前は snapshot で確認)。URL の月が 1 つ減り、支出がなければ空の表示。次の月リンクで戻る。
 - **支出へ。** 月内の支出リンクを押すと `/expenses/<id>` に入る。
-- **Proof。** `E=$($V evidence month-book)` に、今月・前月の snapshot / screenshot。合計の突き合わせには `npx convex data expenses --limit 20 --order desc` を `$E/db-expenses.txt` に残し、月内のマーカー付き行の金額を足して画面の合計と一致することを README.txt に書く。
+- **Proof。** `E=$($V evidence month-book)` に、今月・前月の snapshot / screenshot。合計の突き合わせには `npx convex data expenses --limit 20 --order desc | grep -F "$MARK" > $E/db-expenses.txt` で月内のマーカー付き行だけを残し(他世帯の行を証跡に入れない)、月内のマーカー付き行の金額を足して画面の合計と一致することを README.txt に書く。
 
 ## Gotchas
 

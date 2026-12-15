@@ -37,15 +37,25 @@ case "${1:-}" in
     npx convex dev --once > "$RUN_DIR/convex-push.log" 2>&1 || { tail -20 "$RUN_DIR/convex-push.log" >&2; exit 4; }
     start_next() { nohup npx next dev -p "$PORT" > "$RUN_DIR/next-dev.log" 2>&1 & echo $! > "$RUN_DIR/next.pid"; }
     start_next
-    retried=0
-    for _ in $(seq 1 60); do
-      if [ "$(curl -s -o /dev/null -w '%{http_code}' "$ORIGIN/login")" = "200" ]; then echo "ready: $ORIGIN (pid $(cat "$RUN_DIR/next.pid"))"; exit 0; fi
-      # Under an AI agent, next dev (experimental.agentUpgrade defaults to 'security') exits once to show an
-      # upgrade reminder when the installed Next.js has an advisory, and continues when re-run within 5 minutes.
-      if [ "$retried" = 0 ] && ! kill -0 "$(cat "$RUN_DIR/next.pid")" 2>/dev/null && grep -q 'stopped to show the upgrade recommendation' "$RUN_DIR/next-dev.log"; then
-        cp "$RUN_DIR/next-dev.log" "$RUN_DIR/next-dev.upgrade-nudge.log"
-        echo "next dev stopped once for its upgrade reminder (see $RUN_DIR/next-dev.upgrade-nudge.log); starting it again" >&2
-        retried=1; start_next
+    retried=0; deadline=$((SECONDS + 60))
+    while [ "$SECONDS" -lt "$deadline" ]; do
+      pid=$(cat "$RUN_DIR/next.pid")
+      if ! kill -0 "$pid" 2>/dev/null; then
+        # Under an AI agent, next dev (experimental.agentUpgrade defaults to 'security') exits once to show an
+        # upgrade reminder when the installed Next.js has an advisory, and continues when re-run within 5 minutes.
+        # The reminder can land before or after the first 200, so a dead pid is checked on every poll.
+        if [ "$retried" = 0 ] && grep -q 'stopped to show the upgrade recommendation' "$RUN_DIR/next-dev.log"; then
+          cp "$RUN_DIR/next-dev.log" "$RUN_DIR/next-dev.upgrade-nudge.log"
+          echo "next dev stopped once for its upgrade reminder (see $RUN_DIR/next-dev.upgrade-nudge.log); starting it again" >&2
+          retried=1; start_next; deadline=$((SECONDS + 60)); continue
+        fi
+        tail -20 "$RUN_DIR/next-dev.log" >&2; echo "next dev (pid $pid) exited before it was ready" >&2; exit 5
+      fi
+      owner=$(lsof -nP -iTCP:"$PORT" -sTCP:LISTEN -t 2>/dev/null | head -1 || true)
+      if [ -n "$owner" ] && is_descendant "$owner" "$pid" && [ "$(curl -s --max-time 5 -o /dev/null -w '%{http_code}' "$ORIGIN/login")" = "200" ]; then
+        sleep 5   # let a late upgrade reminder surface before calling it ready
+        if kill -0 "$pid" 2>/dev/null; then echo "ready: $ORIGIN (pid $pid)"; exit 0; fi
+        continue
       fi
       sleep 1
     done
