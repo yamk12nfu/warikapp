@@ -12,7 +12,7 @@
 
 ## How to get to it (user POV)
 
-- ヘッダーのメニューから「月別」(ラベルは snapshot で確認)。
+- ヘッダーのメニュー(`メニューを開く`)から「月次」。
 - URL 直打ち `http://localhost:3100/months`、`http://localhost:3100/months/2026-09`。
 - 月別画面の前後リンク。
 

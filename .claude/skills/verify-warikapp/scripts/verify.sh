@@ -35,10 +35,18 @@ case "${1:-}" in
       echo "port $PORT is owned by a process this run did not start; pick another with VERIFY_PORT=" >&2; exit 3
     fi
     npx convex dev --once > "$RUN_DIR/convex-push.log" 2>&1 || { tail -20 "$RUN_DIR/convex-push.log" >&2; exit 4; }
-    nohup npx next dev -p "$PORT" > "$RUN_DIR/next-dev.log" 2>&1 &
-    echo $! > "$RUN_DIR/next.pid"
+    start_next() { nohup npx next dev -p "$PORT" > "$RUN_DIR/next-dev.log" 2>&1 & echo $! > "$RUN_DIR/next.pid"; }
+    start_next
+    retried=0
     for _ in $(seq 1 60); do
       if [ "$(curl -s -o /dev/null -w '%{http_code}' "$ORIGIN/login")" = "200" ]; then echo "ready: $ORIGIN (pid $(cat "$RUN_DIR/next.pid"))"; exit 0; fi
+      # Under an AI agent, next dev (experimental.agentUpgrade defaults to 'security') exits once to show an
+      # upgrade reminder when the installed Next.js has an advisory, and continues when re-run within 5 minutes.
+      if [ "$retried" = 0 ] && ! kill -0 "$(cat "$RUN_DIR/next.pid")" 2>/dev/null && grep -q 'stopped to show the upgrade recommendation' "$RUN_DIR/next-dev.log"; then
+        cp "$RUN_DIR/next-dev.log" "$RUN_DIR/next-dev.upgrade-nudge.log"
+        echo "next dev stopped once for its upgrade reminder (see $RUN_DIR/next-dev.upgrade-nudge.log); starting it again" >&2
+        retried=1; start_next
+      fi
       sleep 1
     done
     tail -20 "$RUN_DIR/next-dev.log" >&2; echo "server did not answer on $ORIGIN/login within 60s" >&2; exit 5 ;;

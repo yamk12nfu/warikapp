@@ -17,10 +17,12 @@ $V launch          # npx convex dev --once で関数を push → next dev を po
 ```
 
 - 準備完了の合図: `ready: http://localhost:3100 (pid N)` が出る(`/login` が 200 を返した時点)。
+- Next.js の版にセキュリティ勧告があると、AI エージェントから起動した `next dev` は更新の案内を出して一度だけ終了し、5 分以内に再実行すると続行する(`experimental.agentUpgrade` の既定 `security`)。`launch` はこれを検知して 1 回だけ起動し直し、案内は `.verify-run/next-dev.upgrade-nudge.log` に残す。`next upgrade` はこのスキルでは実行しない(必要ならユーザーに伝える)。
 - port 3100 が別プロセスに使われていたら起動を拒否する(exit 3)。その場合は `VERIFY_PORT=3101 $V launch` のように別 port を使う。ユーザーが `npm run dev` で動かしている 3000 には一切触らない。
 - 起動した pid は `.verify-run/next.pid` に、ログは `.verify-run/next-dev.log` / `convex-push.log` に残る。
 - Convex の関数は `convex dev --once` で dev デプロイメントに push される。`convex/` を変更したら再度 `$V launch`(起動済みなら一度 `$V cleanup`)。
 - 前提: `.env.local` に `CONVEX_DEPLOYMENT=dev:…`、`NEXT_PUBLIC_CONVEX_URL`、Clerk の `pk_test_` / `sk_test_` キーがあること(README「ローカル開発」のとおり)。
+- 新しく作った git worktree には `.env.local` が無い(gitignore 対象なのでコピーされない)。秘密情報を含むファイルなので、持ち主の了承を得てから元のチェックアウトの `.env.local` をこの worktree の直下に置く。中身を証跡・ログ・PR に書かない。
 
 ## Doctor
 
@@ -43,7 +45,18 @@ $V login
 - ログイン画面は Google OAuth しか出さないので、UI からは入れない。`scripts/clerk-login-url.mjs` が Clerk Backend API で検証専用ユーザー(external_id `warikapp-verify-agent`、username `warikapp_verify_agent`、メールなし)を冪等に用意し、5分有効のサインイントークン付き URL `/login?__clerk_ticket=…` を作る。`login` はそれをブラウザで開く。
 - 初回は世帯未所属で `/setup` に着くので、`login` が表示名「検証エージェント」で世帯を自動作成してホームへ移る。2回目以降は `/` に直接着く。
 - 検証ユーザーの世帯は、開発者自身の Google アカウントの世帯とは別テナント。データは Convex dev デプロイメントに実際に書かれるが、他の世帯からは見えない(認可モデルは world = couple 単位)。
-- パートナー側の操作(招待コードで参加、精算の相手側表示)は 2 人目のユーザーが要る。`WARIKAPP_VERIFY_EXTERNAL_ID=warikapp-verify-partner $V login` のように external_id を変えると 2 人目を作れるが、ブラウザセッションは 1 つなので、1 人目で `state-save` してから切り替えること(features/setup-household.md 参照)。
+- 既定の検証ユーザーの世帯には、パートナー「検証パートナー」(external_id `warikapp-verify-stack-partner-0113`)が参加済み。精算の確認・差し戻しなど相手側の操作はこのユーザーで行う。ブラウザセッションは 1 つなので、次の順で切り替える:
+
+  ```bash
+  $V pw state-save .verify-run/user-a.json      # 1 人目(検証エージェント)を退避
+  $V pw cookie-clear                            # Clerk のセッションを落とす(残っているとチケットが使われず 1 人目のまま)
+  WARIKAPP_VERIFY_EXTERNAL_ID=warikapp-verify-stack-partner-0113 $V login
+  $V pw state-save .verify-run/user-b.json
+  # 1 人目に戻る
+  $V pw cookie-clear; $V pw state-load .verify-run/user-a.json; $V pw goto http://localhost:3100/
+  ```
+
+- `login` は着地が `/setup` なら世帯を自動で作る。存在しない external_id を渡すと、新しいユーザーとその人だけの世帯ができてしまい、既定の世帯の相手にはならない(`created the verification user's own household` が出たらこれ)。招待コードでの参加を検証するときは `login` を使わず、features/setup-household.md のとおり `clerk-login-url.mjs` で URL だけ取る。
 
 **操作の基本形:**
 
@@ -74,7 +87,7 @@ $V pw screenshot --filename=$E/02-filled.png
 - 証拠の基準:
   1. **実際のユーザー経路**で動かす(Convex の mutation を直接叩いて状態を作らない。`npx convex run` は確認用の読み取りにだけ使う)。
   2. **操作前・操作直後・結果画面**を取る。最終画面だけでは不十分。
-  3. **副作用**も確認する。UI の表示に加えて `npx convex data expenses --limit 3 --order desc` などでテーブルの行を見る(dev デプロイメントの管理読み取り。他世帯の行も見えるので、検証で使った一意なマーカー文字列で grep する)。
+  3. **副作用**も確認する。UI の表示に加えて `npx convex data expenses --limit 3 --order desc` などでテーブルの行を見る(dev デプロイメントの管理読み取り。他世帯の行も見えるので、検証で使った一意なマーカー文字列で grep し、grep した行だけを証跡に保存する)。
   4. 一意マーカー: 店名や品目名に `検証<HHMMSS>` を含め、一覧・DB での照合はそれで行う。
   5. モックは使わない。レシートAI(Gemini)だけは外部境界なので、`RECEIPT_AI_PROVIDER` を切り替えた結果を観測する形で扱う(features/receipt-expense.md)。
 - 各証跡ディレクトリに `marker.txt`(使ったマーカー)と、どの feature ID・どの入口を使ったかを書いた `README.txt` を残す。
