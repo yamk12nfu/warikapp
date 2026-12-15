@@ -38,7 +38,7 @@ case "${1:-}" in
     start_next() { nohup npx next dev -p "$PORT" > "$RUN_DIR/next-dev.log" 2>&1 & echo $! > "$RUN_DIR/next.pid"; }
     start_next
     retried=0; deadline=$((SECONDS + 60))
-    while [ "$SECONDS" -lt "$deadline" ]; do
+    while :; do
       pid=$(cat "$RUN_DIR/next.pid")
       if ! kill -0 "$pid" 2>/dev/null; then
         # Under an AI agent, next dev (experimental.agentUpgrade defaults to 'security') exits once to show an
@@ -51,6 +51,8 @@ case "${1:-}" in
         fi
         tail -20 "$RUN_DIR/next-dev.log" >&2; echo "next dev (pid $pid) exited before it was ready" >&2; exit 5
       fi
+      # Checked after the exit handling so a reminder that lands during the grace below still gets its retry.
+      [ "$SECONDS" -lt "$deadline" ] || break
       owner=$(lsof -nP -iTCP:"$PORT" -sTCP:LISTEN -t 2>/dev/null | head -1 || true)
       if [ -n "$owner" ] && is_descendant "$owner" "$pid" && [ "$(curl -s --max-time 5 -o /dev/null -w '%{http_code}' "$ORIGIN/login")" = "200" ]; then
         sleep 5   # let a late upgrade reminder surface before calling it ready

@@ -27,7 +27,11 @@ Preconditions:
 - **分類の反映。** expense-detail.md の「分類を変える」を行ってから `$V pw reload` すると、分類別内訳の該当分類に金額が移る。
 - **前後の月。** 前の月リンクを `$V pw click "getByRole('link', { name: /前/ })"`(正確な名前は snapshot で確認)。URL の月が 1 つ減り、支出がなければ空の表示。次の月リンクで戻る。
 - **支出へ。** 月内の支出リンクを押すと `/expenses/<id>` に入る。
-- **Proof。** `E=$($V evidence month-book)` に、今月・前月の snapshot / screenshot。合計の突き合わせには `npx convex data expenses --limit 20 --order desc | grep -F "$MARK" > $E/db-expenses.txt` で月内のマーカー付き行だけを残し(他世帯の行を証跡に入れない)、月内のマーカー付き行の金額を足して画面の合計と一致することを README.txt に書く。
+- **Proof。** `E=$($V evidence month-book)` に、今月・前月の snapshot / screenshot。合計は検証世帯の月内の確定済み支出すべてで突き合わせる(過去の run の支出も合計に入るので、マーカー付き行だけでは一致しない)。他世帯の行を証跡に入れないよう、マーカー付き行から世帯 ID を取り、その世帯の行だけを残す:
+  `CID=$(npx convex data expenses --limit 20 --order desc --format jsonl | grep -F "$MARK" | head -1 | jq -r .coupleId)` →
+  `npx convex data expenses --limit 500 --order desc --format jsonl | jq -c --arg c "$CID" 'select(.coupleId == $c)' > $E/db-expenses-household.jsonl` →
+  `jq -s --arg m "$(TZ=Asia/Tokyo date +%Y-%m)" '[.[] | select(.status == "confirmed" and .deletedAt == null and (.purchasedAt | startswith($m))) | .totalAmount] | add' $E/db-expenses-household.jsonl`。
+  この値が `この月の合計` と一致し、マーカー付き行が含まれることを README.txt に書く(月内が 200 件を超えると画面は打ち切り表示になる)。
 
 ## Gotchas
 
