@@ -13,7 +13,7 @@
 ## How to get to it (user POV)
 
 - ホーム(`/`)の支出一覧のリンク。
-- 月別サマリー(`/months/<YYYY-MM>`)の支出リンク。
+- 月別サマリー(`/months/<YYYY-MM>`)で分類を開いたときの品目一覧のリンク。
 - 精算の内訳(`/settlements/<id>`)の支出リンク。
 - URL 直打ち `http://localhost:3100/expenses/<id>`。
 
