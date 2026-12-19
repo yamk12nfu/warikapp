@@ -82,7 +82,7 @@ flowchart TB
 | MCP エンドポイント | 読み取り専用のツール4つ(未精算差額・支出一覧・月次集計・品目内訳)。Origin(付いている場合)と OAuth トークン(`profile` スコープ必須)を検証し、Convex の内部 API を呼ぶ | `app/mcp/route.ts`、`lib/mcp/`(`client.ts`、`tools/`) |
 | OAuth メタデータ | MCP クライアントが認可サーバー(Clerk)を見つけるための公開情報 | `app/.well-known/oauth-protected-resource/mcp/`、`app/.well-known/oauth-authorization-server/` |
 | Clerk | 画面のログイン(Google)と、MCP 用の OAuth。Convex は Clerk の JWT を検証する | `convex/auth.config.ts`、`lib/authorized-parties.ts` |
-| 公開関数 | 世帯のデータを扱う関数は冒頭の `requireMember` で本人と世帯メンバーかを確かめる。例外は所属の有無を返すだけの `couples.currentMember` と、世帯の作成・参加・退出(ログインだけを確かめ、それぞれ個別の条件を見る) | `convex/couples.ts`、`expenses.ts`、`uploads.ts`、`receipts.ts`、`fixedCosts.ts`、`settlements.ts`、`monthBook.ts`、`budgets.ts`、`notices.ts`、`push.ts`、`export.ts`、`convex/lib/auth.ts` |
+| 公開関数 | 世帯のデータを扱う関数は冒頭の `requireMember` で本人と世帯メンバーかを確かめる。例外は、未ログイン・未所属なら null、所属済みなら本人のメンバーID・世帯ID・表示名だけを返す `couples.currentMember` と、世帯の作成・参加・退出(ログインだけを確かめ、それぞれ個別の条件を見る) | `convex/couples.ts`、`expenses.ts`、`uploads.ts`、`receipts.ts`、`fixedCosts.ts`、`settlements.ts`、`monthBook.ts`、`budgets.ts`、`notices.ts`、`push.ts`、`export.ts`、`convex/lib/auth.ts` |
 | HTTP action /mcp/* | Next.js からだけ呼ばれる内部 API。共有シークレットを確かめ、userId からメンバーと世帯を引き、メンバー単位のレート制限を掛けてから読む | `convex/http.ts`、`convex/mcp.ts` |
 | Node action | `receipts.parse`(画面から直接呼ぶ公開 action。File Storage の画像を読んで AI に送る)と `pushSend.settlementRequested`(精算開始時に scheduler で予約される内部 action) | `convex/receipts.ts`、`convex/ai/`、`convex/pushSend.ts` |
 | 定期処理 | 固定費の当月分の計上(毎日 00:05 JST)。アップロード台帳に登録済みで支出に使われないまま24時間を過ぎた画像の削除(毎日 03:30 JST、File Storage の実体と台帳の行を消す) | `convex/crons.ts` |
@@ -196,7 +196,9 @@ sequenceDiagram
     Note over C,K: 初回だけ: .well-known でメタデータを取得し、Google でログインして同意
     C->>N: ツール呼び出し(Bearer: Clerk の OAuth トークン)
     N->>N: Origin を確認(付いている場合は許可リストと照合)
-    N->>K: OAuth トークンと profile スコープを検証して userId を得る
+    N->>K: OAuth トークンを検証
+    K-->>N: userId とスコープ
+    N->>N: profile スコープを確認
     N->>X: 内部シークレット + userId で GET
     X->>X: シークレット照合
     X->>DB: userId → メンバー → 世帯を引き、メンバー単位のレート制限
@@ -210,7 +212,7 @@ sequenceDiagram
 ### 3.4 そのほかの流れ(要点のみ)
 
 - **世帯**: 最初のログインで `/setup` に入り、世帯を作るか招待コードで参加する。1世帯2人まで。
-- **月次の家計簿**: 選んだ月を含む直近6か月を1か月ずつ購読して推移を描く。1か月の支出が200件を超えると、その月は集計せず案内を出す。
+- **月次の家計簿**: 選んだ月を含む直近6か月を1か月ずつ購読して推移を描く。1か月の支出が200件を超えると、その月は集計しない(推移では「—」、その月を開くと上限の案内が出る)。
 - **退出**: 確認待ちの精算があると退出できない。パートナーがいる間は、下書きや未精算の支出が残っていると退出できない。最後の1人が抜けると世帯のデータは消える(`couples.purgeCouple`)。
 - **固定費**: 登録したテンプレートから、毎月1日付けの支出を作る。開始月は今月か来月を選ぶ。当月分は、登録・編集の保存時、再開時、一覧画面の手動計上、毎日の定期処理のどれかで計上され、同じ月は二重に作らない。支払う人か負担する人が退出したテンプレートは、次の計上のときに自動で止まる。計上した支出は通常の支出と同じく一覧・精算の対象になる。
 
