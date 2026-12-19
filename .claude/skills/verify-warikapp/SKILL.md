@@ -48,13 +48,25 @@ $V login
 - 既定の検証ユーザーの世帯には、パートナー「検証パートナー」(external_id `warikapp-verify-stack-partner-0113`)が参加済み。精算の確認・差し戻しなど相手側の操作はこのユーザーで行う。ブラウザセッションは 1 つなので、次の順で切り替える:
 
   ```bash
+  O="http://localhost:${VERIFY_PORT:-3100}"
+  # 切り替える前に、1 人目の /settings でパートナーが参加済みかを見る(0 件なら未参加。下の「パートナーが未参加のとき」へ)
+  $V pw goto "$O/settings"; sleep 5; $V pw --raw snapshot | grep -cF '検証パートナー さん'
   $V pw state-save .verify-run/user-a.json      # 1 人目(検証エージェント)を退避
+  $V pw goto about:blank                        # 先に Clerk の画面を離れる(開いたままだと、消した直後に Clerk が __session を書き戻す)
   $V pw cookie-clear                            # Clerk のセッションを落とす(残っているとチケットが使われず 1 人目のまま)
-  WARIKAPP_VERIFY_EXTERNAL_ID=warikapp-verify-stack-partner-0113 $V login
+  WARIKAPP_VERIFY_EXTERNAL_ID=warikapp-verify-stack-partner-0113 $V login   # created the verification user's own household が出たら止める
+  # 切り替えた直後に、2 人目の /settings で相手が 1 人目であることを見る(0 件なら相手側の操作に進まない)
+  $V pw goto "$O/settings"; sleep 5; $V pw --raw snapshot | grep -cF '検証エージェント さん'
   $V pw state-save .verify-run/user-b.json
   # 1 人目に戻る
-  $V pw cookie-clear; $V pw state-load .verify-run/user-a.json; $V pw goto "http://localhost:${VERIFY_PORT:-3100}/"
+  $V pw goto about:blank; $V pw cookie-clear; $V pw state-load .verify-run/user-a.json; $V pw goto "$O/"
   ```
+
+- **パートナーが未参加のとき。** 1 人目の `/settings` の `パートナー` 節が `まだ参加していません。招待コードを共有してください。` なら、2 人目は既定の世帯にいない。この状態で `login` に 2 人目の external_id を渡すと、2 人目が `/setup` に着いて自分だけの世帯を作ってしまうので、`login` は使わず招待コードで参加させる:
+  1. 1 人目の `/settings` で `$V pw click "getByRole('button', { name: /招待コードを(再)?発行/ })"` を押し、表示された 8 文字のコードを `CODE` に控える。
+  2. `$V pw state-save .verify-run/user-a.json` → `$V pw goto about:blank` → `$V pw cookie-clear` → `url=$(WARIKAPP_VERIFY_EXTERNAL_ID=warikapp-verify-stack-partner-0113 node .claude/skills/verify-warikapp/scripts/clerk-login-url.mjs "$O")` → `$V pw goto "$url"`。5 秒後の `location.pathname` が `/setup` であること(`/` なら 2 人目はすでに別の世帯にいる。features/leave-household.md の手順でその世帯から退出してから、もう一度ここから)。
+  3. `$V pw goto "$O/setup?code=$CODE"`(参加タブが初期選択になる)→ `$V pw fill "#join-display-name" "検証パートナー"` → `$V pw click "getByRole('button', { name: 'この世帯に参加する' })"`。3 秒後、`$V pw goto "$O/settings"` の `パートナー` 節に `検証エージェント さん` が出る。
+  4. `$V pw state-save .verify-run/user-b.json` → 上の手順で 1 人目に戻り、1 人目の `/settings` に `検証パートナー さん` が出ることを確かめる。
 
 - `login` は着地が `/setup` なら世帯を自動で作る。存在しない external_id を渡すと、新しいユーザーとその人だけの世帯ができてしまい、既定の世帯の相手にはならない(`created the verification user's own household` が出たらこれ)。招待コードでの参加を検証するときは `login` を使わず、features/setup-household.md のとおり `clerk-login-url.mjs` で URL だけ取る。
 
@@ -87,8 +99,8 @@ $V pw screenshot --filename=$E/02-filled.png
 - 証拠の基準:
   1. **実際のユーザー経路**で動かす(Convex の mutation を直接叩いて状態を作らない。`npx convex run` は確認用の読み取りにだけ使う)。
   2. **操作前・操作直後・結果画面**を取る。最終画面だけでは不十分。
-  3. **副作用**も確認する。UI の表示に加えて `npx convex data expenses --limit 3 --order desc` などでテーブルの行を見る(dev デプロイメントの管理読み取り。他世帯の行も見えるので、検証で使った一意なマーカー文字列で grep し、grep した行だけを証跡に保存する。証跡に残すときは `--format jsonl` を付ける。既定の表形式だと列名が見出し行にしか無く、grep で落ちる)。
-  4. 一意マーカー: `MARK="検証$(TZ=Asia/Tokyo date +%m%d%H%M%S)"`(JST の月日時分秒。別の日の run と重ならない)を店名や品目名に含め、一覧・DB での照合はそれで行う。マーカーの後ろには必ず空白を置き(`"$MARK ストア"` など)、grep も `grep -F "$MARK "` と空白込みで行う(`検証1219123456` が他の `検証12191234567` に一致しないように)。grep で 0 件なら確認は失敗として止める。DB の行は、grep の結果をいったん `.verify-run/` に置き、件数が期待どおりで `jq -r .coupleId <file> | sort -u | wc -l` が `1`(一つの世帯の行だけ)であることを確かめてから証跡にコピーする。同じ秒に別の世帯が同じマーカーを作った場合などは 2 になるので、証跡に入れずにマーカーを変えてやり直す。
+  3. **副作用**も確認する。UI の表示に加えて `npx convex data expenses --limit 3 --order desc` などでテーブルの行を見る(dev デプロイメントの管理読み取り。他世帯の行も見えるので、基準 4 のとおり画面から取った ID で絞った行だけを証跡に保存する。証跡に残すときは `--format jsonl` を付ける。既定の表形式だと列名が見出し行にしか無い)。
+  4. 一意マーカー: `MARK="検証$(TZ=Asia/Tokyo date +%m%d%H%M%S)"`(JST の月日時分秒。別の日の run と重ならない)を店名や品目名に含め、画面での照合はそれで行う。マーカーの後ろには必ず空白を置き(`"$MARK ストア"` など)、grep も `grep -F "$MARK "` と空白込みで行う(`検証1219123456` が他の `検証12191234567` に一致しないように)。マーカーは登録のたびに作り直し、やり直しでも使い回さない。DB の行はマーカーではなく、**この run が画面で作ったものの ID** で絞る: 支出は詳細の URL `/expenses/<id>`、固定費は一覧で新しく増えたリンク `/fixed-costs/<id>`、精算は履歴の行のリンク `/settlements/<id>` から ID を取り、`npx convex data <table> … --format jsonl | jq -c --arg id "$ID" 'select(._id == $id)'` の結果をいったん `.verify-run/` に置き、ちょうど 1 行のときだけ証跡にコピーする(マーカーが他世帯と重なっても、一覧の新しい順の範囲から外れても、他世帯の行は入らない)。0 行なら `--limit` を増やして取り直し、それでも 0 行なら確認は失敗として止める。世帯全体の行が要るとき(月次の合計など)は、その 1 行の `coupleId` で絞る。
   5. モックは使わない。レシートAI(Gemini)だけは外部境界なので、`RECEIPT_AI_PROVIDER` を切り替えた結果を観測する形で扱う(features/receipt-expense.md)。
 - 各証跡ディレクトリに `marker.txt`(使ったマーカー)と、どの feature ID・どの入口を使ったかを書いた `README.txt` を残す。
 
