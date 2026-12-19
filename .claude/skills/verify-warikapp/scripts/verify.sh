@@ -23,6 +23,13 @@ PW=$(resolve_pw)
 pw() { "$PW" -s="$SESSION" "$@"; }
 # next dev listens from a grandchild (npx -> next -> server), so ownership and teardown walk the pid tree.
 is_descendant() { local c=$1 a=$2; while [ -n "$c" ] && [ "$c" != "1" ] && [ "$c" != "0" ]; do [ "$c" = "$a" ] && return 0; c=$(ps -o ppid= -p "$c" 2>/dev/null | tr -d ' '); done; return 1; }
+# Our pid tree owns the listener and /login answers 200 with a completed transfer (curl exit 0).
+serving() {
+  local owner code
+  owner=$(lsof -nP -iTCP:"$PORT" -sTCP:LISTEN -t 2>/dev/null | head -1 || true)
+  [ -n "$owner" ] && is_descendant "$owner" "$1" || return 1
+  code=$(curl -s --max-time 5 -o /dev/null -w '%{http_code}' "$ORIGIN/login") && [ "$code" = "200" ]
+}
 descendants() { local k; for k in $(pgrep -P "$1" 2>/dev/null); do descendants "$k"; echo "$k"; done; }
 
 case "${1:-}" in
@@ -34,7 +41,8 @@ case "${1:-}" in
     if lsof -nP -iTCP:"$PORT" -sTCP:LISTEN >/dev/null 2>&1; then
       echo "port $PORT is owned by a process this run did not start; pick another with VERIFY_PORT=" >&2; exit 3
     fi
-    npx convex dev --once > "$RUN_DIR/convex-push.log" 2>&1 || { tail -20 "$RUN_DIR/convex-push.log" >&2; exit 4; }
+    # Failures point at the logs instead of echoing them: they can carry ticket URLs and local paths.
+    npx convex dev --once > "$RUN_DIR/convex-push.log" 2>&1 || { echo "convex dev --once failed; read $RUN_DIR/convex-push.log" >&2; exit 4; }
     start_next() { nohup npx next dev -p "$PORT" > "$RUN_DIR/next-dev.log" 2>&1 & echo $! > "$RUN_DIR/next.pid"; }
     start_next
     retried=0; deadline=$((SECONDS + 60))
@@ -49,19 +57,18 @@ case "${1:-}" in
           echo "next dev stopped once for its upgrade reminder (see $RUN_DIR/next-dev.upgrade-nudge.log); starting it again" >&2
           retried=1; start_next; deadline=$((SECONDS + 60)); continue
         fi
-        tail -20 "$RUN_DIR/next-dev.log" >&2; echo "next dev (pid $pid) exited before it was ready" >&2; exit 5
+        echo "next dev (pid $pid) exited before it was ready; read $RUN_DIR/next-dev.log" >&2; exit 5
       fi
       # Checked after the exit handling so a reminder that lands during the grace below still gets its retry.
       [ "$SECONDS" -lt "$deadline" ] || break
-      owner=$(lsof -nP -iTCP:"$PORT" -sTCP:LISTEN -t 2>/dev/null | head -1 || true)
-      if [ -n "$owner" ] && is_descendant "$owner" "$pid" && [ "$(curl -s --max-time 5 -o /dev/null -w '%{http_code}' "$ORIGIN/login")" = "200" ]; then
-        sleep 5   # let a late upgrade reminder surface before calling it ready
-        if kill -0 "$pid" 2>/dev/null; then echo "ready: $ORIGIN (pid $pid)"; exit 0; fi
+      if serving "$pid"; then
+        sleep 5   # let a late upgrade reminder surface, then require the same server to still answer
+        if kill -0 "$pid" 2>/dev/null && serving "$pid"; then echo "ready: $ORIGIN (pid $pid)"; exit 0; fi
         continue
       fi
       sleep 1
     done
-    tail -20 "$RUN_DIR/next-dev.log" >&2; echo "server did not answer on $ORIGIN/login within 60s" >&2; exit 5 ;;
+    echo "server did not answer on $ORIGIN/login within 60s; read $RUN_DIR/next-dev.log" >&2; exit 5 ;;
   doctor)
     ok=0
     pid=$(cat "$RUN_DIR/next.pid" 2>/dev/null || true)

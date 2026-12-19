@@ -9,7 +9,7 @@
 - `month-categories` `分類` に、支出か予算のある分類と `未分類` がボタンで並ぶ。押すと(`aria-expanded`)その分類の品目一覧が開き、各行が支出詳細へのリンクになる。
 - `month-expense-link` 開いた品目一覧の行(`<支出名> <品目名> ¥N`)から `/expenses/<id>` に入れる。月の画面に支出の一覧そのものは無い。
 - `month-budget` `予算を編集` で `月全体` と分類ごとの予算を入れて `保存`(空欄はその月から予算なし)。`予算を保存しました` が `status` に数秒出る。
-- `month-nav` `前の月` / `次の月` リンクで月が動く。今月は `次の月` がリンクではなく文字だけ(未来には進めない)。支出のない月は `確定した支出はありません`。
+- `month-nav` `前の月` / `次の月` リンクで月が動く。今月は `次の月` がリンクではなく文字だけ(未来には進めない)。支出も分類別の予算も無い月は `確定した支出はありません`(分類別の予算がある月は、支出が無くても `食費 ¥0 予算 …` のように分類が並ぶ)。
 - `month-trend` `負担の推移` に表示中の月までの 6 か月の自分・相手の負担が並び、表示中の月以外はその月へのリンク。
 
 ## How to get to it (user POV)
@@ -27,12 +27,12 @@ Preconditions:
 - **リダイレクト。** `$V pw goto http://localhost:3100/months`。5 秒後 `$V pw --raw eval "location.pathname"` が `"/months/$(TZ=Asia/Tokyo date +%Y-%m)"`。
 - **合計。** 見出しが `2026年12月` のような月ラベル、`heading "この月の合計"` の次の段落が今月の確定済み支出の合計(照合は Proof の手順)。今月は `次の月` が `link` ではなく文字だけ。`$V pw --raw snapshot > $E/01-month.yml`。
 - **分類と支出へのリンク。** マーカー付き支出は分類を付けていなければ `未分類` に入る。`$V pw click "getByRole('button', { name: /^未分類/ })"` → 2 秒後の snapshot に `link "$MARK ストア $MARK 牛乳 ¥250"` が出る。`$V pw click "getByRole('link', { name: /^$MARK/ })"` で `/expenses/<id>` に入る。
-- **分類の反映。** expense-detail.md の「分類を変える」を行ってから `$V pw reload` すると、該当分類のボタンの金額に移る。
+- **分類の反映。** expense-detail.md の「分類を変える」を行う(支出詳細の画面に留まる)。`$V pw goto http://localhost:3100/months` で月の画面に戻ると、金額が該当分類のボタンに移っている。
 - **予算(任意)。** `$V pw click "getByRole('button', { name: '予算を編集' })"` で `月全体` と分類名(`食費` など)のテキストボックス、`保存` / `キャンセル` が出る。値を入れて `保存` すると、`status` に `予算を保存しました` が数秒だけ出て(保存直後に snapshot する)、`この月の合計` の下に `予算 ¥N(P%)` が出る。予算は世帯で共有され「その月から」効くので、検証で変えたら元の値に戻す(見るだけなら `キャンセル`)。
-- **前後の月。** `$V pw click "getByRole('link', { name: '前の月' })"`。URL の月が 1 つ減り、見出しも変わる。前月では `次の月` がリンクになり、押すと戻る。支出のない月(例: `/months/2026-07`)は `確定した支出はありません`。
+- **前後の月。** `$V pw click "getByRole('link', { name: '前の月' })"`。URL の月が 1 つ減り、見出しも変わる。前月では `次の月` がリンクになり、押すと戻る。支出も分類別の予算も無い月(例: `/months/2026-07`)は `確定した支出はありません`。
 - **Proof。** `E=$($V evidence month-book)` に、今月・分類を開いた状態・前月の snapshot / screenshot。合計は検証世帯の月内の確定済み支出すべてで突き合わせる(過去の run の支出も合計に入るので、マーカー付き行だけでは一致しない)。他世帯の行を証跡に入れないよう、マーカー付き行から世帯 ID を取り、その世帯の行だけを残す:
-  `CID=$(npx convex data expenses --limit 20 --order desc --format jsonl | grep -F "$MARK" | head -1 | jq -r .coupleId)` →
   `npx convex data expenses --limit 10000 --order desc --format jsonl > .verify-run/all-expenses.jsonl` → `wc -l < .verify-run/all-expenses.jsonl` が 10000 未満であること(未満なら全件取れている。10000 以上なら `--limit` を増やしてやり直す。全世帯の行を含むので `.verify-run/` に置き、証跡には入れない) →
+  `CID=$(jq -r --arg s "$MARK ストア" 'select(.storeName == $s) | .coupleId' .verify-run/all-expenses.jsonl | sort -u)`。1 行(世帯 ID が 1 つ)であることを確かめる(店名の完全一致で引くので、似た文字列の他世帯の行を拾わない) →
   `jq -c --arg c "$CID" 'select(.coupleId == $c)' .verify-run/all-expenses.jsonl > $E/db-expenses-household.jsonl` →
   `jq -s --arg m "$(TZ=Asia/Tokyo date +%Y-%m)" '[.[] | select(.status == "confirmed" and .deletedAt == null and (.purchasedAt | startswith($m))) | .totalAmount] | add' $E/db-expenses-household.jsonl`。
   この値が `この月の合計` と一致し、マーカー付き行が含まれることを README.txt に書く(月内が 200 件を超えると画面は打ち切り表示になる)。

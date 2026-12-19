@@ -88,7 +88,7 @@ $V pw screenshot --filename=$E/02-filled.png
   1. **実際のユーザー経路**で動かす(Convex の mutation を直接叩いて状態を作らない。`npx convex run` は確認用の読み取りにだけ使う)。
   2. **操作前・操作直後・結果画面**を取る。最終画面だけでは不十分。
   3. **副作用**も確認する。UI の表示に加えて `npx convex data expenses --limit 3 --order desc` などでテーブルの行を見る(dev デプロイメントの管理読み取り。他世帯の行も見えるので、検証で使った一意なマーカー文字列で grep し、grep した行だけを証跡に保存する。証跡に残すときは `--format jsonl` を付ける。既定の表形式だと列名が見出し行にしか無く、grep で落ちる)。
-  4. 一意マーカー: 店名や品目名に `検証<HHMMSS>` を含め、一覧・DB での照合はそれで行う。
+  4. 一意マーカー: 店名や品目名に `検証<HHMMSS>` を含め、一覧・DB での照合はそれで行う。マーカーの後ろには必ず空白を置き(`"$MARK ストア"` など)、grep も `grep -F "$MARK "` と空白込みで行う(`検証123456` が他の `検証1234567` に一致しないように)。
   5. モックは使わない。レシートAI(Gemini)だけは外部境界なので、`RECEIPT_AI_PROVIDER` を切り替えた結果を観測する形で扱う(features/receipt-expense.md)。
 - 各証跡ディレクトリに `marker.txt`(使ったマーカー)と、どの feature ID・どの入口を使ったかを書いた `README.txt` を残す。
 
