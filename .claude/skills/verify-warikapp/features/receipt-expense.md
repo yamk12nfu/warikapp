@@ -19,14 +19,14 @@
 
 Preconditions:
 
-- `$V login` 済み。
-- Convex dev デプロイメントに `GEMINI_API_KEY`(または `RECEIPT_AI_PROVIDER=claude` + `ANTHROPIC_API_KEY`)が設定されている: `npx convex env list` で確認。未設定なら `receipt-parse` は到達不能として報告する(前提条件未達)。
+- `$V login` 済み。`MARK="検証$(TZ=Asia/Tokyo date +%m%d%H%M%S)"` を決めてある。
+- Convex dev デプロイメントに `GEMINI_API_KEY`(または `RECEIPT_AI_PROVIDER=claude` + `ANTHROPIC_API_KEY`)が設定されている: `npx convex env list | cut -d= -f1` で名前だけ確認する(値は秘密なので表示しない)。未設定なら `receipt-parse` は到達不能として報告する(前提条件未達)。
 - レシート画像(JPEG/PNG)を `.verify-run/receipt.jpg` に用意する。リポジトリに同梱の画像はないので、`$V pw screenshot --filename=.verify-run/receipt.png` で撮った画面でも「読み取れないレシート」のエラー経路の検証には使える。実レシートの読み取りは人間が写真を置いたときだけ検証できる。
 
 - **画面を開く。** `$V pw goto http://localhost:3100/expenses/new/receipt`。見出し `レシートから登録`、`receipt-image` の file 入力(`accept="image/*"`)がある。
 - **画像を選ぶ。** `$V pw upload .verify-run/receipt.jpg`(直前に file 入力をクリックしてファイルチューザーを開くか、`$V pw run-code "async page => await page.setInputFiles('#receipt-image', '.verify-run/receipt.jpg')"`)。アップロード中の表示 → AI 読み取り中の表示 → 品目行が出る。読み取れない画像ならエラー文言と `もう一度アップロードする`。
 - **副作用(外部境界)。** `npx convex logs --limit 50` に `receipts:parse` の実行が出る。`npx convex data uploads --limit 1 --order desc` に新しい行。これで「実際に外部 AI を呼んだ」ことを確認する。モックしない。
-- **確定する。** 品目名・金額を必要なら直して `$V pw click "getByRole('button', { name: 'この支出を確定する' })"`。`/` に戻り、一覧に店名(AI の抽出結果)が出る。`npx convex data expenses --limit 1 --order desc` の `status` が `confirmed`、`receiptStorageId`(または相当)が入っている。
+- **確定する。** `$V pw fill "#store-name" "$MARK レシート"` で店名をマーカー付きにし(同じ画像を何度読ませても今回の行を見分けられるように)、品目名・金額を必要なら直して `$V pw click "getByRole('button', { name: 'この支出を確定する' })"`。`/` に戻り、一覧に `$MARK レシート` が出る。`$V pw click "getByRole('link', { name: /$MARK レシート/ })"` で支出詳細を開き、`P=$($V pw --raw eval "location.pathname" | tr -d '"')` が `/expenses/<id>` の形であることを確かめて `EID=${P#/expenses/}`。この ID で DB を絞る(SKILL.md の証拠の基準 4。新しい順の 1 行目は他の世帯の支出でありうる): `npx convex data expenses --limit 50 --order desc --format jsonl | jq -c --arg id "$EID" 'select(._id == $id)'` の 1 行の `status` が `confirmed`、`source` が `receipt`、`imageStorageId` が入っている。
 - **Proof。** `E=$($V evidence receipt-expense)`。アップロード前・読み取り結果・確定後ホームの snapshot と screenshot、`convex logs` と `convex data` の出力。
 
 ## Gotchas

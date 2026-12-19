@@ -13,7 +13,7 @@
 ## How to get to it (user POV)
 
 - ホーム(`/`)の支出一覧のリンク。
-- 月別サマリー(`/months/<YYYY-MM>`)の支出リンク。
+- 月別サマリー(`/months/<YYYY-MM>`)で分類を開いたときの品目一覧のリンク。
 - 精算の内訳(`/settlements/<id>`)の支出リンク。
 - URL 直打ち `http://localhost:3100/expenses/<id>`。
 
@@ -23,10 +23,10 @@ Preconditions:
 
 - `$V login` 済み。マーカー付きの未精算支出が 1 件ある(なければ manual-expense.md の手順で作る)。
 
-- **詳細を開く。** `/` で `$V pw click "getByRole('link', { name: /$MARK ストア/ })"`。URL が `/expenses/<id>`、見出しに店名、`合計` `¥250`、`編集` と `削除` のボタン。`$V pw --raw snapshot > $E/01-detail.yml`。
-- **分類を変える。** `#expense-category` 相当の select を `$V pw select "<selector>" "food"` などで変えて `$V pw click "getByRole('button', { name: '分類を保存' })"`。`npx convex data expenses --limit 3 --order desc` の該当行の `category` が変わる。
+- **詳細を開く。** `/` で `$V pw click "getByRole('link', { name: /$MARK ストア/ })"`。URL が `/expenses/<id>`(`P=$($V pw --raw eval "location.pathname" | tr -d '"')`、`EID=${P#/expenses/}` を控える。DB はこの ID で絞る。SKILL.md の証拠の基準 4)、見出しに店名、`合計` `¥250`、`編集` と `削除` のボタン。`$V pw --raw snapshot > $E/01-detail.yml`。
+- **分類を変える。** 詳細の分類欄(combobox `変更`)を `$V pw select "getByRole('combobox', { name: '変更' })" "food"` などで変えて `$V pw click "getByRole('button', { name: '分類を保存' })"`。`npx convex data expenses --limit 50 --order desc --format jsonl | jq -c --arg id "$EID" 'select(._id == $id)'` の 1 行の `category` が変わる。
 - **編集する。** `$V pw click "getByRole('link', { name: '編集' })"` → URL `/expenses/<id>/edit` → `$V pw fill "#store-name" "$MARK ストア(編集)"` → `$V pw click "getByRole('button', { name: '変更を保存する' })"`。詳細に戻り店名が変わっている。DB でも `storeName` が変わる。
-- **削除する。** 詳細で `$V pw click "getByRole('button', { name: '削除' })"` → `$V pw dialog-accept`。`/` に戻り、一覧に `$MARK` がない。`npx convex data expenses --limit 5 --order desc | grep -c "$MARK"` が `0`。
+- **削除する。** 詳細で `$V pw click "getByRole('button', { name: '削除' })"` → `$V pw dialog-accept`。`/` に戻り、一覧に `$MARK` がない。削除は論理削除なので行は消えない。`npx convex data expenses --limit 50 --order desc --format jsonl | jq -c --arg id "$EID" 'select(._id == $id)'` の 1 行に `deletedAt` が付いている。
 - **見つからない表示。** `$V pw goto http://localhost:3100/expenses/nonexistent`。エラーではなく「見つからない」系の表示と `ホームへ` リンク(ID の存在を漏らさない)。
 - **Proof。** `E=$($V evidence expense-detail)` に、詳細・編集後・削除後の snapshot / screenshot と DB 出力。
 
