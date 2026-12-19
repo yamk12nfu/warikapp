@@ -26,7 +26,7 @@ Preconditions:
 - **画面を開く。** `$V pw goto http://localhost:3100/expenses/new/receipt`。見出し `レシートから登録`、`receipt-image` の file 入力(`accept="image/*"`)がある。
 - **画像を選ぶ。** `$V pw upload .verify-run/receipt.jpg`(直前に file 入力をクリックしてファイルチューザーを開くか、`$V pw run-code "async page => await page.setInputFiles('#receipt-image', '.verify-run/receipt.jpg')"`)。アップロード中の表示 → AI 読み取り中の表示 → 品目行が出る。読み取れない画像ならエラー文言と `もう一度アップロードする`。
 - **副作用(外部境界)。** `npx convex logs --limit 50` に `receipts:parse` の実行が出る。`npx convex data uploads --limit 1 --order desc` に新しい行。これで「実際に外部 AI を呼んだ」ことを確認する。モックしない。
-- **確定する。** 品目名・金額を必要なら直して `$V pw click "getByRole('button', { name: 'この支出を確定する' })"`。`/` に戻り、一覧に店名(AI の抽出結果)が出る。`npx convex data expenses --limit 1 --order desc` の `status` が `confirmed`、`receiptStorageId`(または相当)が入っている。
+- **確定する。** 品目名・金額を必要なら直して `$V pw click "getByRole('button', { name: 'この支出を確定する' })"`。`/` に戻り、一覧に店名(AI の抽出結果)が出る。一覧のその行から支出詳細を開き、URL `/expenses/<id>` の id で DB を絞る(SKILL.md の証拠の基準 4。新しい順の 1 行目は他の世帯の支出でありうる): `npx convex data expenses --limit 50 --order desc --format jsonl | jq -c --arg id "$EID" 'select(._id == $id)'` の 1 行の `status` が `confirmed`、`source` が `receipt`、`imageStorageId` が入っている。
 - **Proof。** `E=$($V evidence receipt-expense)`。アップロード前・読み取り結果・確定後ホームの snapshot と screenshot、`convex logs` と `convex data` の出力。
 
 ## Gotchas

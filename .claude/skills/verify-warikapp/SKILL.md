@@ -45,28 +45,33 @@ $V login
 - ログイン画面は Google OAuth しか出さないので、UI からは入れない。`scripts/clerk-login-url.mjs` が Clerk Backend API で検証専用ユーザー(external_id `warikapp-verify-agent`、username `warikapp_verify_agent`、メールなし)を冪等に用意し、5分有効のサインイントークン付き URL `/login?__clerk_ticket=…` を作る。`login` はそれをブラウザで開く。
 - 初回は世帯未所属で `/setup` に着くので、`login` が表示名「検証エージェント」で世帯を自動作成してホームへ移る。2回目以降は `/` に直接着く。
 - 検証ユーザーの世帯は、開発者自身の Google アカウントの世帯とは別テナント。データは Convex dev デプロイメントに実際に書かれるが、他の世帯からは見えない(認可モデルは world = couple 単位)。
-- 既定の検証ユーザーの世帯には、パートナー「検証パートナー」(external_id `warikapp-verify-stack-partner-0113`)が参加済み。精算の確認・差し戻しなど相手側の操作はこのユーザーで行う。ブラウザセッションは 1 つなので、次の順で切り替える:
+- 既定の検証ユーザーの世帯には、パートナー「検証パートナー」(external_id `warikapp-verify-stack-partner-0113`)が参加済み。精算の確認・差し戻しなど相手側の操作はこのユーザーで行う。表示名は世帯の証明にならない(別の世帯にも同じ名前の検証ユーザーがいる)ので、切り替えのたびに「今のブラウザが誰か」(Clerk の external_id)と「2 人が同じ世帯か」(Convex の `members` の `coupleId`)を確かめる。ブラウザセッションは 1 つなので、次の順で切り替える。`STOP` が出たら、そこで止めて先へ進まない:
 
   ```bash
   O="http://localhost:${VERIFY_PORT:-3100}"
-  # 切り替える前に、1 人目の /settings でパートナーが参加済みかを見る(0 件なら未参加。下の「パートナーが未参加のとき」へ)
-  $V pw goto "$O/settings"; sleep 5; $V pw --raw snapshot | grep -cF '検証パートナー さん'
+  # 今のブラウザのユーザー(external_id と Clerk の user id)
+  who() { $V pw --raw eval "window.Clerk.user.externalId + ' ' + window.Clerk.user.id" | tr -d '"'; }
+  # その Clerk user id が今いる世帯の ID(members.tokenIdentifier は「発行者|user id」)
+  couple() { npx convex data members --limit 1000 --format jsonl | jq -r --arg u "$1" 'select(.leftAt == null and (.tokenIdentifier // "" | endswith("|" + $u))) | .coupleId'; }
+  read -r XA UA <<< "$(who)"; [ "$XA" = warikapp-verify-agent ] || echo "STOP: 1 人目ではない($XA)"
+  # 1 人目の /settings でパートナーがいるかを見る。未参加なら下の「パートナーが未参加のとき」へ
+  $V pw goto "$O/settings"; sleep 5; $V pw --raw snapshot | grep -qF 'まだ参加していません' && echo "パートナー未参加"
   $V pw state-save .verify-run/user-a.json      # 1 人目(検証エージェント)を退避
   $V pw goto about:blank                        # 先に Clerk の画面を離れる(開いたままだと、消した直後に Clerk が __session を書き戻す)
   $V pw cookie-clear                            # Clerk のセッションを落とす(残っているとチケットが使われず 1 人目のまま)
-  WARIKAPP_VERIFY_EXTERNAL_ID=warikapp-verify-stack-partner-0113 $V login   # created the verification user's own household が出たら止める
-  # 切り替えた直後に、2 人目の /settings で相手が 1 人目であることを見る(0 件なら相手側の操作に進まない)
-  $V pw goto "$O/settings"; sleep 5; $V pw --raw snapshot | grep -cF '検証エージェント さん'
+  WARIKAPP_VERIFY_EXTERNAL_ID=warikapp-verify-stack-partner-0113 $V login   # created the verification user's own household が出たら STOP
+  read -r XB UB <<< "$(who)"; [ "$XB" = warikapp-verify-stack-partner-0113 ] || echo "STOP: 2 人目に切り替わっていない($XB)"
+  CA=$(couple "$UA"); CB=$(couple "$UB"); [ -n "$CA" ] && [ "$CA" = "$CB" ] || echo "STOP: 2 人が同じ世帯にいない"
   $V pw state-save .verify-run/user-b.json
-  # 1 人目に戻る
+  # 1 人目に戻る(戻った後も who で warikapp-verify-agent であることを見る)
   $V pw goto about:blank; $V pw cookie-clear; $V pw state-load .verify-run/user-a.json; $V pw goto "$O/"
   ```
 
 - **パートナーが未参加のとき。** 1 人目の `/settings` の `パートナー` 節が `まだ参加していません。招待コードを共有してください。` なら、2 人目は既定の世帯にいない。この状態で `login` に 2 人目の external_id を渡すと、2 人目が `/setup` に着いて自分だけの世帯を作ってしまうので、`login` は使わず招待コードで参加させる:
-  1. 1 人目の `/settings` で `$V pw click "getByRole('button', { name: /招待コードを(再)?発行/ })"` を押し、表示された 8 文字のコードを `CODE` に控える。
-  2. `$V pw state-save .verify-run/user-a.json` → `$V pw goto about:blank` → `$V pw cookie-clear` → `url=$(WARIKAPP_VERIFY_EXTERNAL_ID=warikapp-verify-stack-partner-0113 node .claude/skills/verify-warikapp/scripts/clerk-login-url.mjs "$O")` → `$V pw goto "$url"`。5 秒後の `location.pathname` が `/setup` であること(`/` なら 2 人目はすでに別の世帯にいる。features/leave-household.md の手順でその世帯から退出してから、もう一度ここから)。
-  3. `$V pw goto "$O/setup?code=$CODE"`(参加タブが初期選択になる)→ `$V pw fill "#join-display-name" "検証パートナー"` → `$V pw click "getByRole('button', { name: 'この世帯に参加する' })"`。3 秒後、`$V pw goto "$O/settings"` の `パートナー` 節に `検証エージェント さん` が出る。
-  4. `$V pw state-save .verify-run/user-b.json` → 上の手順で 1 人目に戻り、1 人目の `/settings` に `検証パートナー さん` が出ることを確かめる。
+  1. 1 人目の `/settings` で `$V pw click "getByRole('button', { name: /招待コードを(再)?発行/ })"` を押し、表示されたコードを控える: `CODE=$($V pw --raw eval "document.querySelector('p.font-mono').textContent" | tr -d '"')`(英数字 8 文字であること)。DB の新しい順の招待は他の世帯のものでありうるので使わない。
+  2. `$V pw state-save .verify-run/user-a.json` → `$V pw goto about:blank` → `$V pw cookie-clear` → `url=$(WARIKAPP_VERIFY_EXTERNAL_ID=warikapp-verify-stack-partner-0113 node .claude/skills/verify-warikapp/scripts/clerk-login-url.mjs "$O")` → `$V pw goto "$url"`。5 秒後、`who` の external_id が `warikapp-verify-stack-partner-0113` で(違えば STOP。1 人目のままの画面で退出などを押さない)、`location.pathname` が `/setup` であること。`/` なら 2 人目はすでに別の世帯にいる。退出は世帯のデータを消しうるので自分で判断せず、STOP してユーザーに伝える。
+  3. `$V pw goto "$O/setup?code=$CODE"`(参加タブが初期選択になる)→ `$V pw fill "#join-display-name" "検証パートナー"` → `$V pw click "getByRole('button', { name: 'この世帯に参加する' })"`。3 秒後、上のブロックの `who` / `couple` で 2 人目の `coupleId` が 1 人目と同じになっていることを確かめる(違えば STOP)。
+  4. `$V pw state-save .verify-run/user-b.json` → 上の手順で 1 人目に戻る。
 
 - `login` は着地が `/setup` なら世帯を自動で作る。存在しない external_id を渡すと、新しいユーザーとその人だけの世帯ができてしまい、既定の世帯の相手にはならない(`created the verification user's own household` が出たらこれ)。招待コードでの参加を検証するときは `login` を使わず、features/setup-household.md のとおり `clerk-login-url.mjs` で URL だけ取る。
 
