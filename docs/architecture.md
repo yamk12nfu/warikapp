@@ -1,0 +1,224 @@
+# warikapp 全体図(現状)
+
+今の warikapp が「何でできていて」「どうつながり」「主な操作がどう流れるか」を1か所で見るための図。
+仕様の正本は [requirements.md](requirements.md)、MCP の設計は [mcp-server-plan.md](mcp-server-plan.md)、本番構成の手順は [deployment.md](deployment.md)。
+ここに書くのは **main にすでにある実装だけ**。構想中のものは末尾の「未実装の構想」に分けて置く。
+
+> [requirements.md §6.3](requirements.md) のシステム構成図は MVP 設計時のもので、リモート MCP サーバー・Web Push・定期処理・CSV 出力などは載っていない。今の全体像はこの文書を見る。
+
+## 1. 部品とつながり
+
+```mermaid
+flowchart TB
+    subgraph Device["利用者の端末"]
+        Browser["ブラウザ / PWA<br/>app/(app)/ の画面"]
+        SW["Service Worker<br/>public/sw.js"]
+    end
+
+    Claude["claude.ai などの<br/>MCP クライアント"]
+
+    subgraph Vercel["Vercel: Next.js 16"]
+        Proxy["Proxy<br/>proxy.ts"]
+        Pages["画面<br/>app/(app)/ ・ app/login/"]
+        Action["Server Action: アカウント削除<br/>app/(app)/settings/actions.ts"]
+        MCPRoute["MCP エンドポイント /mcp<br/>app/mcp/route.ts ・ lib/mcp/"]
+        WellKnown["OAuth メタデータ<br/>app/.well-known/"]
+    end
+
+    subgraph ClerkBox["Clerk"]
+        ClerkAuth["ログイン: Google OAuth<br/>Convex 用 JWT を発行"]
+        ClerkOAuth["MCP 用の OAuth 認可サーバー"]
+    end
+
+    subgraph ConvexBox["Convex"]
+        Public["公開関数 query / mutation / action<br/>convex/*.ts"]
+        Http["HTTP action /mcp/*<br/>convex/http.ts → convex/mcp.ts"]
+        NodeAct["Node action<br/>receipts.parse ・ pushSend"]
+        Sched["定期処理<br/>convex/crons.ts"]
+        RL["レート制限<br/>@convex-dev/rate-limiter"]
+        DB[("DB<br/>convex/schema.ts")]
+        Files[("File Storage<br/>レシート画像")]
+    end
+
+    AI["Gemini API 既定<br/>Claude API に切替可"]
+    PushSvc["ブラウザの Web Push サービス"]
+
+    Browser -->|ページ要求| Proxy --> Pages
+    Browser -->|サインイン| ClerkAuth
+    Browser <-->|JWT 付きの購読と関数呼び出し| Public
+    Browser -->|画像を直接アップロード| Files
+    Pages --> Action
+    Action -->|leaveCouple| Public
+    Action -->|ユーザー削除| ClerkAuth
+    Public -->|JWT 検証| ClerkAuth
+    Public --> DB
+    Public --> Files
+    Public --> RL
+    Public -->|receipts.parse と通知の予約| NodeAct
+    Sched -->|固定費の計上と画像の掃除| DB
+    NodeAct -->|レシート画像| AI
+    NodeAct -->|VAPID で送信| PushSvc
+    SW <-->|購読と通知の受信| PushSvc
+
+    Claude -->|メタデータ取得| WellKnown
+    Claude -->|ログインと同意| ClerkOAuth
+    Claude -->|Bearer: OAuth トークン| MCPRoute
+    MCPRoute -->|トークン検証| ClerkOAuth
+    MCPRoute -->|内部シークレット + userId| Http
+    Http --> RL
+    Http -->|読み取りのみ| DB
+```
+
+| 箱 | 中身 | 主なファイル |
+|---|---|---|
+| ブラウザ / PWA | スマホ向けの画面。Convex の購読で即時に反映される | `app/(app)/`、`components/`、`components/ConvexClientProvider.tsx`、`app/manifest.ts` |
+| Service Worker | 精算の確認依頼の通知を表示し、タップで画面を開く | `public/sw.js`、`components/ServiceWorkerRegistration.tsx`、`components/PushNotificationSettings.tsx` |
+| Proxy | `/login` と MCP 用の3パス以外は、未ログインなら `/login` へ戻す | `proxy.ts`(加えて各ページの `lib/server-auth.ts`) |
+| Server Action | アカウント削除。世帯からの退出を Convex で行ってから Clerk のユーザーを消す | `app/(app)/settings/actions.ts` |
+| MCP エンドポイント | 読み取り専用のツール4つ(未精算差額・支出一覧・月次集計・品目内訳)。Origin とトークンを検証し、Convex の内部 API を呼ぶ | `app/mcp/route.ts`、`lib/mcp/`(`client.ts`、`tools/`) |
+| OAuth メタデータ | MCP クライアントが認可サーバー(Clerk)を見つけるための公開情報 | `app/.well-known/oauth-protected-resource/mcp/`、`app/.well-known/oauth-authorization-server/` |
+| Clerk | 画面のログイン(Google)と、MCP 用の OAuth。Convex は Clerk の JWT を検証する | `convex/auth.config.ts`、`lib/authorized-parties.ts` |
+| 公開関数 | すべて冒頭で本人と世帯メンバーかを確かめる | `convex/couples.ts`、`expenses.ts`、`uploads.ts`、`receipts.ts`、`fixedCosts.ts`、`settlements.ts`、`monthBook.ts`、`budgets.ts`、`notices.ts`、`push.ts`、`export.ts`、`convex/lib/auth.ts` |
+| HTTP action /mcp/* | Next.js からだけ呼ばれる内部 API。共有シークレットを確かめ、userId から世帯を引いて読む | `convex/http.ts`、`convex/mcp.ts` |
+| Node action | レシートの AI 読み取りと Web Push 送信 | `convex/receipts.ts`、`convex/ai/`、`convex/pushSend.ts` |
+| 定期処理 | 固定費の当月分の計上(毎日 00:05 JST)、使われなかった画像の掃除(毎日 03:30 JST) | `convex/crons.ts` |
+| レート制限 | AI 読み取り 30回/時/世帯、アップロード URL 発行 60回/時/世帯、MCP 120回/時/メンバー | `convex/rateLimits.ts`、`convex/convex.config.ts` |
+| DB | 世帯・メンバー・招待・支出・固定費・予算・精算・お知らせ・プッシュ購読・アップロード台帳 | `convex/schema.ts` |
+
+デプロイ: Vercel が main のコミットだけをビルドし、ビルドの中で `npx convex deploy` が Convex の関数も一緒に出す(`vercel.json`)。
+
+## 2. 主な機能
+
+| 機能 | 画面 | Convex の関数 | 主なファイル |
+|---|---|---|---|
+| ログイン | `/login` | — | `app/login/[[...rest]]/page.tsx`、`proxy.ts` |
+| 世帯の作成・招待コードで参加 | `/setup` | `couples.createCouple` / `joinCouple` / `currentMember` / `household` | `app/(app)/setup/`、`components/InviteCodeCard.tsx` |
+| 表示名・招待コード再発行・退出・アカウント削除 | `/settings` | `couples.updateDisplayName` / `reissueInvitation` / `leaveCouple` | `app/(app)/settings/`、`convex/lib/leave.ts` |
+| 支出の手入力 | `/expenses/new/manual` | `expenses.save` | `app/(app)/expenses/new/manual/`、`components/ExpenseEditor.tsx` |
+| レシートからの登録 | `/expenses/new/receipt` | `uploads.generateUploadUrl` / `registerUpload` / `discard`、`receipts.parse`、`expenses.suggestReceiptItemShares` / `save` | `app/(app)/expenses/new/receipt/`、`convex/ai/`、`lib/image.ts`、`lib/receipt.ts` |
+| 支出の一覧(未精算 / 未確定 / すべて)と未精算差額 | `/` | `expenses.list`、`settlements.currentBalance`、`notices.mine` / `dismiss` | `app/(app)/home-client.tsx`、`lib/home-filter.ts` |
+| 支出の詳細・編集・分類変更・削除 | `/expenses/[id]`、`/expenses/[id]/edit` | `expenses.get` / `getImageUrl` / `save` / `setCategory` / `remove` | `app/(app)/expenses/[id]/` |
+| 固定費(登録・編集・停止・再開・今月分の計上) | `/fixed-costs`、`/fixed-costs/new`、`/fixed-costs/[id]` | `fixedCosts.list` / `get` / `save` / `stop` / `resume` / `postThisMonth`、定期処理 `postCurrentMonth` | `app/(app)/fixed-costs/`、`components/FixedCostEditor.tsx`、`lib/fixed-cost.ts` |
+| 月次の家計簿(合計・分類別・予算) | `/months`、`/months/[YYYY-MM]` | `monthBook.month` / `categoryItems`、`budgets.forMonth` / `setForMonth` | `app/(app)/months/`、`lib/use-month-book.ts`、`lib/month-book.ts`、`lib/budget.ts` |
+| 精算(開始・確認・取り下げ・差し戻し) | `/settlement` | `settlements.current` / `start` / `confirm` / `release` | `app/(app)/settlement/`、`lib/settlement.ts`、`convex/lib/settlementScope.ts` |
+| 精算履歴・内訳・直近の取り消し | `/settlements`、`/settlements/[id]` | `settlements.list` / `detail` / `cancel` | `app/(app)/settlements/` |
+| 精算の確認依頼の通知 | `/settings` で ON/OFF | `push.vapidPublicKey` / `subscribe` / `unsubscribe` / `isSubscribed`、`pushSend.settlementRequested` | `components/PushNotificationSettings.tsx`、`convex/push.ts`、`convex/pushSend.ts`、`lib/push.ts` |
+| CSV 出力(支出と精算履歴) | `/settings` | `export.csv` | `components/CsvExport.tsx`、`convex/export.ts`、`lib/csv.ts` |
+| Claude から読む(MCP) | `/mcp` | HTTP `/mcp/balance` ・ `/mcp/expenses` ・ `/mcp/summary` ・ `/mcp/expense` | `app/mcp/route.ts`、`lib/mcp/`、`convex/http.ts`、`convex/mcp.ts` |
+
+画面のつながり: ヘッダーのメニュー(`components/AppHeader.tsx`)から ホーム・月次・固定費・精算・精算履歴・設定 へ移る。ヘッダーの「+」はレシート登録を開く。
+
+## 3. 主な流れ
+
+### 3.1 支出の登録 → 一覧 → 精算
+
+手入力で登録し、ホームの一覧と未精算差額に反映され、片方が精算を始めてもう片方が確認すると完了する。
+
+```mermaid
+sequenceDiagram
+    actor A as メンバーA
+    participant UI as 画面
+    participant CV as Convex 関数
+    participant DB as Convex DB
+    participant P as Web Push
+    actor B as メンバーB
+
+    A->>UI: /expenses/new/manual で品目・金額・負担区分を入力
+    UI->>CV: expenses.save(status: confirmed)
+    CV->>DB: expenses に1行追加(未精算)
+    UI->>A: ホーム / へ戻る
+    CV-->>UI: expenses.list と settlements.currentBalance の購読が更新
+    Note over UI: 一覧に支出、上部に未精算差額
+
+    A->>UI: /settlement で「精算する」
+    UI->>CV: settlements.start
+    CV->>DB: settlements を status: pending で追加し、対象の支出に settlementId を付ける
+    CV->>P: scheduler → pushSend.settlementRequested
+    P-->>B: 確認依頼の通知(購読している場合)
+    Note over UI: 双方のホームに「確認待ち」
+
+    B->>UI: /settlement で内容を見て「確認して完了」
+    UI->>CV: settlements.confirm
+    CV->>DB: status: completed
+    UI->>B: /settlements(精算履歴)へ
+```
+
+- 差額が0円なら確認待ちを経ずにその場で完了する。
+- 確認待ちの間、開始した人は「取り下げる」、相手は「差し戻す」を選べる(`settlements.release`)。対象の支出は未精算に戻り、差し戻しのときは開始した人のホームにお知らせ(`notices`)が出る。
+- 精算履歴では、いちばん新しい完了分だけ取り消せる(`settlements.cancel`)。相手にお知らせが出る。
+- 下書きの支出が残っている、相手がまだ参加していない、といった場合は精算を始められない。
+
+### 3.2 レシートからの登録
+
+```mermaid
+sequenceDiagram
+    actor U as メンバー
+    participant UI as 画面 /expenses/new/receipt
+    participant CV as Convex 関数
+    participant FS as File Storage
+    participant AI as Gemini / Claude
+
+    U->>UI: 撮影または画像を選ぶ(端末で縮小・JPEG 化)
+    UI->>CV: uploads.generateUploadUrl(レート制限)
+    UI->>FS: 画像をアップロード
+    UI->>CV: uploads.registerUpload(画像を世帯に紐付け)
+    UI->>CV: receipts.parse(Node action、レート制限)
+    CV->>AI: 画像を送って店名・日付・品目を抽出
+    AI-->>CV: 構造化した結果
+    UI->>CV: expenses.suggestReceiptItemShares(過去の仕分けから負担区分を提案)
+    UI->>CV: expenses.save(status: draft)
+    U->>UI: 品目ごとに 自分 / 相手 / 折半 などを確認・修正
+    UI->>CV: expenses.save(status: confirmed)
+```
+
+- 読み取りに失敗したら手入力へ切り替えられる。途中で離れても下書きとして残り、ホームの「未確定のみ」から開いて `/expenses/[id]/edit` で確定できる。
+- 撮り直した画像は `uploads.discard` で捨てる。支出に使われなかった画像は定期処理(`uploads.purgeOrphans`)が消す。
+
+### 3.3 Claude から読む(MCP)
+
+```mermaid
+sequenceDiagram
+    participant C as claude.ai などの MCP クライアント
+    participant N as Next.js /mcp
+    participant K as Clerk
+    participant X as Convex HTTP action /mcp/*
+    participant DB as Convex DB
+
+    Note over C,K: 初回だけ: .well-known でメタデータを取得し、Google でログインして同意
+    C->>N: ツール呼び出し(Bearer: Clerk の OAuth トークン)
+    N->>N: Origin を確認
+    N->>K: トークンを検証して userId を得る
+    N->>X: 内部シークレット + userId で GET
+    X->>X: シークレット照合とレート制限
+    X->>DB: userId → メンバー → 世帯の範囲だけ読む
+    X-->>N: JSON
+    N-->>C: ツールの結果
+```
+
+- ツールは読み取りだけ。Clerk のトークンは Next.js で止め、Convex には渡さない。詳しくは [mcp-server-plan.md](mcp-server-plan.md)。
+
+### 3.4 そのほかの流れ(要点のみ)
+
+- **世帯**: 最初のログインで `/setup` に入り、世帯を作るか招待コードで参加する。1世帯2人まで。
+- **退出**: 確認待ちの精算があると退出できない。パートナーがいる間は、下書きや未精算の支出が残っていると退出できない。最後の1人が抜けると世帯のデータは消える(`couples.purgeCouple`)。
+- **固定費**: 登録したテンプレートから、毎月1日付けの支出を作る。毎日の定期処理が当月分を計上し、一覧画面から今月分を手動で計上することもできる。計上した支出は通常の支出と同じく一覧・精算の対象になる。
+
+## 4. 未実装の構想(今の実装には含まれない)
+
+以下は issue にある構想で、**上の図には入っていない**。親 issue は [#111](https://github.com/yamk12nfu/warikapp/issues/111)。
+
+| issue | 内容 |
+|---|---|
+| [#112](https://github.com/yamk12nfu/warikapp/issues/112) | 仕分けの「いつものルール」(世帯の既定負担割合・ピン留め・慎重な前回提案) |
+| [#113](https://github.com/yamk12nfu/warikapp/issues/113) | 品目に「これ違うかも・相手に確認したい」を付ける |
+| [#114](https://github.com/yamk12nfu/warikapp/issues/114) | 同じレシート・支出の二重登録を警告する |
+| [#115](https://github.com/yamk12nfu/warikapp/issues/115) | 固定費の計上日指定と、変動額(電気・ガス)の実額入力待ち |
+| [#116](https://github.com/yamk12nfu/warikapp/issues/116) | レシートの軽減税率按分と、読み取り額→保存額の検算根拠 |
+| [#117](https://github.com/yamk12nfu/warikapp/issues/117) | 精算の差し戻しに一言理由を付ける |
+| [#118](https://github.com/yamk12nfu/warikapp/issues/118) | 支出を「今回の精算から外す」 |
+| [#119](https://github.com/yamk12nfu/warikapp/issues/119) | 月次に「記録した件数」を出す |
+| [#120](https://github.com/yamk12nfu/warikapp/issues/120) | 返品・返金を次回精算で相殺する |
+| [#121](https://github.com/yamk12nfu/warikapp/issues/121) | レシート品目の分類を履歴・AI で自動提案する |
+| [#122](https://github.com/yamk12nfu/warikapp/issues/122) | 「そろそろ精算」の穏やかなリマインド(通知種別の ON/OFF 含む) |
+| [#123](https://github.com/yamk12nfu/warikapp/issues/123) | 支出の検索と「前回いつ買った?」表示 |
+| [#124](https://github.com/yamk12nfu/warikapp/issues/124) | MCP から下書き支出を登録するツール |
