@@ -36,7 +36,9 @@ case "${1:-}" in
   launch)
     mkdir -p "$RUN_DIR"
     if [ -f "$RUN_DIR/next.pid" ] && kill -0 "$(cat "$RUN_DIR/next.pid")" 2>/dev/null; then
-      echo "already running (pid $(cat "$RUN_DIR/next.pid")) at $ORIGIN"; exit 0
+      pid=$(cat "$RUN_DIR/next.pid")
+      if serving "$pid"; then echo "ready: $ORIGIN (pid $pid, already running)"; exit 0; fi
+      echo "pid $pid from an earlier launch is alive but not serving $ORIGIN/login; run verify.sh cleanup, then launch again" >&2; exit 5
     fi
     if lsof -nP -iTCP:"$PORT" -sTCP:LISTEN >/dev/null 2>&1; then
       echo "port $PORT is owned by a process this run did not start; pick another with VERIFY_PORT=" >&2; exit 3

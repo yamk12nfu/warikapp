@@ -25,7 +25,7 @@ Preconditions:
 - `$V launch` と `$V doctor` が通っている。
 - 既定の検証ユーザーは世帯を持っていて壊したくないので、この機能は毎回使い捨てのユーザーで行う: `export WARIKAPP_VERIFY_EXTERNAL_ID=warikapp-verify-leave-$(date +%Y%m%d%H%M)` → `$V login`(世帯を自動作成して `/` に着く)。
 - 2 人の世帯が要る手順(`leave-blocked` / `leave-pending` / `leave` / `history-keeps-name`)は、features/setup-household.md の「参加(2 人目)」のとおり 2 人目を作る。1 人目の状態は `$V pw state-save .verify-run/user-a.json` で退避しておく。
-- `MARK="検証$(date +%H%M%S)"` を決めてある。
+- `MARK="検証$(TZ=Asia/Tokyo date +%m%d%H%M%S)"` を決めてある。
 
 - **2 人目を参加させる。** `npx convex data invitations --limit 1 --order desc` の `code` を控える → `$V pw state-save .verify-run/user-a.json` → `WARIKAPP_VERIFY_EXTERNAL_ID=warikapp-verify-leave-partner-$(date +%H%M) node .claude/skills/verify-warikapp/scripts/clerk-login-url.mjs` で URL を取り、`$V pw cookie-clear` → `$V pw goto "<url>"`。`/setup` で `$V pw click "getByRole('button', { name: '招待コードで参加' })"` → `$V pw fill "#invite-code" "<code>"` → `$V pw fill "#join-display-name" "検証パートナー"` → `$V pw click "getByRole('button', { name: 'この世帯に参加する' })"`。5 秒後 `/`。`$V pw state-save .verify-run/user-b.json`。
 - **未精算を作る(1 人目)。** `$V pw state-load .verify-run/user-a.json` → features/manual-expense.md のとおり `$MARK` 付きの支出を 1 件登録する。

@@ -21,14 +21,14 @@
 Preconditions:
 
 - `$V login` 済みで `/` にいる(世帯あり)。
-- `MARK="検証$(date +%H%M%S)"` を決めてある。
+- `MARK="検証$(TZ=Asia/Tokyo date +%m%d%H%M%S)"` を決めてある。
 
 - **フォームを開く。** `$V pw goto http://localhost:3100/expenses/new/manual`。5 秒後、見出し `支出を手入力`、`#store-name`(ラベル `店名・名目(任意)`)、`#purchased-at`(今日の日付)、`#paid-by`(自分が選択)、`#expense-category`、`品目名` と `金額` のテキストボックス、無効な `この支出を登録する` ボタンが snapshot に出る。`$V pw --raw snapshot > $E/01-form.yml`。
 - **入力する。** `$V pw fill "#store-name" "$MARK ストア"` → `$V pw fill "getByLabel('品目名')" "$MARK 牛乳"` → `$V pw fill "getByLabel('金額')" "250"`。`合計` が `¥250`、`立て替え額` が `あなた → 検証パートナー ¥125`(折半)になり、登録ボタンが有効になる。`$V pw screenshot --filename=$E/02-filled.png`。
 - **負担区分を変える(任意)。** `$V pw click "getByRole('button', { name: '負担区分: 折半' })"` で区分が循環し(折半 → 自分 → 相手 → …)、`立て替え額` が追従する。`カスタム割合を入力` ボタンで割合欄が出る。
 - **登録する。** `$V pw click "getByRole('button', { name: 'この支出を登録する' })"`。5 秒後 `$V pw --raw eval "location.pathname"` が `"/"`。
 - **一覧で確認。** `$V pw --raw snapshot > $E/03-home.yml` に `link "$MARK ストア … 検証エージェント(あなた)が支払い ¥250"` がある。`未精算差額` は登録前から立て替え額(折半なら ¥125)だけ自分の受け取り側へ動く(既定の世帯のように自分の受け取りが残っていれば ¥125 増え、自分の支払いが残っていれば ¥125 減って文言の向きが変わることもある。1 人の世帯では `¥0` / `貸し借りはありません` のまま。これは仕様)。差額は購入日の古い順に 200 件までしか集計しないので、ホームに `未精算の支出が多いため、古いN件ぶんの差額を表示しています` が出ているときは(N は古い 200 件のうち確定済みの件数なので、下書きが混じると 200 未満になる)差額が動かなくても失敗ではない(登録の確認は一覧と DB で行う)。`$V pw screenshot --filename=$E/04-home.png`。
-- **DB 確認。** `npx convex data expenses --limit 3 --order desc --format jsonl | grep -F "$MARK " | tee $E/05-db-expenses.jsonl | grep -c "$MARK "` が `1` 以上(他世帯の行を証跡に入れないよう、grep してから保存する)。行の `storeName` がマーカー付き店名、`items[0].price` と `totalAmount` が 250。
+- **DB 確認。** `npx convex data expenses --limit 50 --order desc --format jsonl | grep -F "$MARK " | tee $E/05-db-expenses.jsonl | grep -c "$MARK "` が `1`(他世帯の行を証跡に入れないよう、grep してから保存する)。`--limit` は全世帯の新しい順なので、同じ dev デプロイメントで他の操作が続いていると対象行が外れうる。`0` なら成功扱いにせず、`--limit` を増やして取り直し、それでも `0` なら失敗として止める。行の `storeName` がマーカー付き店名、`items[0].price` と `totalAmount` が 250。
 - **Proof。** `$E` に `marker.txt`(`$MARK`)と `README.txt`(feature `manual-save`、入口 = URL 直打ち)を書く。
 
 ## Gotchas

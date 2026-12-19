@@ -26,7 +26,7 @@ Preconditions:
 
 - `V=.claude/skills/verify-warikapp/scripts/verify.sh` として `$V launch` → `$V doctor` 全 PASS → `$V login` を済ませる。
 - ログイン後は検証ユーザーの世帯にいる。パートナー未参加でも登録できる。
-- `MARK="検証$(date +%H%M%S)"` を決め、`E=$($V evidence fixed-costs)` に証跡を保存する。
+- `MARK="検証$(TZ=Asia/Tokyo date +%m%d%H%M%S)"` を決め、`E=$($V evidence fixed-costs)` に証跡を保存する。
 
 - **一覧を開く。** `$V pw goto http://localhost:3100/fixed-costs`。見出し「固定費」、登録中/停止済みのセクション、「固定費を追加」リンクが表示される。`$V pw --raw snapshot > "$E/01-list.yml"`。
 - **今月分を登録する。** `$V pw click "getByRole('link', { name: /固定費を追加/ })"`。`$V pw fill "#fixed-cost-name" "$MARK 家賃"` → `$V pw fill "#fixed-cost-amount" "50000"` → `$V pw click "getByLabel('今月分から')"` → `$V pw click "getByRole('button', { name: 'この固定費を登録する' })"`。5秒後、一覧に `$MARK 家賃` と「計上済み」が出る。`$V pw screenshot --filename="$E/02-created.png"`。
