@@ -1,31 +1,27 @@
 # 精算の対象と上限件数
 
-1回の精算が、どの支出を対象にするか。画面での見え方は [architecture.md §3.1](../architecture.md#31-支出の登録--一覧--精算)、要件は [requirements.md F-007](../requirements.md#f-007-精算) にある。ここには、コードにある決め方とその理由を書く。
+1回の精算が、どの支出を対象にするか。
+
+- 画面での見え方(古い順に最大200件、残りは次回、下書きがあると始められない、差額0円はその場で完了): [architecture.md §3.1](../architecture.md#31-支出の登録--一覧--精算)
+- 要件: [requirements.md F-007](../requirements.md#f-007-精算)
+- 上限を200件にした理由(読み取りバイト数と Convex の読み取り上限)と、エラーにせず次回に回す方式にした理由: [implementation-plan.md §9.1](../implementation-plan.md#91-差額計算)。同じ説明が [convex/settlements.ts](../../convex/settlements.ts) の `MAX_UNSETTLED_EXPENSES` のコメントにもある。
+
+ここには、上の文書に無い、コードの中のつながりだけを書く。
 
 ## 現行
 
-2026-12-21 に main で確かめた。根拠はすべて [convex/settlements.ts](../../convex/settlements.ts)(`MAX_UNSETTLED_EXPENSES`、`collectUnsettled`、`start`)。
+2026-12-21 に main で確かめた。
 
-- **対象の集め方**: 世帯の支出のうち、未精算(`settlementId` が未設定)で削除されていない(`deletedAt` が未設定)ものを、購入日の古い順に読む。
-- **上限**: 読むのは上限(200件)+1件まで。201件目があれば、先頭の200件だけを対象にし、「続きがある」(`truncated`)と画面に伝える。あふれた新しい側の支出は次回の精算に回る。
-- **下書きも数に入る**: 集めるときに状態(`status`)では絞らない。古い200件に下書きが1件でもあると、精算を始められない(「未確定のレシートがあります」)。
-- **表示と開始で同じ集合を見る**: 未精算差額の表示(`currentBalance`)と精算の開始(`start`)は、同じ関数 `collectUnsettled` で対象を集める。
-- **MCP も同じ上限**: MCP の未精算差額(`/mcp/balance`)は `collectUnsettled` を呼び、月次の集計([convex/mcp.ts](../../convex/mcp.ts))も同じ定数を使う。
-
-### 上限を 200 件にした理由
-
-コードのコメント([convex/settlements.ts](../../convex/settlements.ts))に書かれている理由:
-
-1. Convex のガイドラインは件数無制限の読み取り(`.collect()`)を禁じている。
-2. 上限を超えたらエラーにする作りだと、差額も出せず精算もできなくなる。そこで、古いほうから上限件数を切り出し、残りを次回に回す方式にした。
-3. 件数は読み取りの量で決めた。支出1件は最大でおよそ 35KB(品目数・品目名の長さなどの上限から計算)。200件ならおよそ 7MB で、Convex の1トランザクションの読み取り上限(16MiB)に収まる。
-4. 2人の世帯なら、200件は2か月以上の支出にあたり、普段の使い方では届かないと見ている。
+- **1つの関数で集める**: 対象は `collectUnsettled`([convex/settlements.ts](../../convex/settlements.ts))が集める。未精算差額の表示(`currentBalance`)、精算の開始(`start`)、MCP の未精算差額(`/mcp/balance`、[convex/mcp.ts](../../convex/mcp.ts))が、どれもこの関数を呼ぶ。表示される差額と、開始したときの対象がずれないようにするため(関数のコメント)。
+- **下書きも上限の数に入る**: `collectUnsettled` は状態(`status`)で絞らない。差額の計算では下書きを除く(`summarize`)が、古い200件の中に下書きがあると `start` が「未確定のレシートがあります」で止まる([convex/settlements.ts](../../convex/settlements.ts) の `start`)。
+- **普段は届かない見込み**: 2人の世帯なら、200件は2か月以上の支出にあたり、普段の使い方では上限に届かないと見ている(convex/settlements.ts のコメント)。
+- **MCP の月次集計も同じ上限**: [convex/mcp.ts](../../convex/mcp.ts) は定数 `MAX_UNSETTLED_EXPENSES` を読み込んで使う。上限の定数を2か所で別々に定義してずれるのを防ぐため(convex/settlements.ts のコメント)。
 
 ## 月次の上限
 
-- **現行**: 月次の家計簿も、1か月の支出が200件を超えるとその月を集計しない。定数 `MAX_MONTH_EXPENSES`([lib/month-book.ts](../../lib/month-book.ts))は、精算の上限と同じ値であることを型で確かめている([convex/monthBook.ts](../../convex/monthBook.ts)、2026-12-21 確認)。画面での見え方は [architecture.md §3.4](../architecture.md#34-そのほかの流れ要点のみ)。
-- 月次を精算と同じ値にした理由は未記載。
+- **現行**: 月次の家計簿の1か月の上限 `MAX_MONTH_EXPENSES`([lib/month-book.ts](../../lib/month-book.ts))は、精算の上限と同じ値であることを型(`satisfies`)で確かめている([convex/monthBook.ts](../../convex/monthBook.ts)、2026-12-21 確認)。上限を超えたときの見え方は [architecture.md §3.4](../architecture.md#34-そのほかの流れ要点のみ)。
+- 月次の上限を精算と同じ値にした理由は未記載。
 
 ## 未確認
 
-- 200件の上限に当たったときの先行精算は、実機の E2E では通していない。[E2E の経路と制約](e2e-verification.md#実機で通していない分岐) を参照。
+- 上限の200件に当たったときの先行精算は、PR [#129](https://github.com/yamk12nfu/warikapp/pull/129)(2026-12-19 merge)の時点で実機の E2E では通していない。[E2E の経路と制約](e2e-verification.md#実機で通していない分岐) を参照。

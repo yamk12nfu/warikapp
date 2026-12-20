@@ -21,23 +21,25 @@
 
 ## main で audit が赤いと、関係のない PR も赤くなる
 
-- **現行**: `npm audit` は PR の差分ではなく、lockfile にある依存の全体を見る。そのため、新しい勧告が出て main の依存が引っかかると、依存に触れていない PR の `quality-gates` も手順2で落ちる。根拠: [ci.yml](../../.github/workflows/ci.yml) の手順、PR [#130](https://github.com/yamk12nfu/warikapp/pull/130)・[#132](https://github.com/yamk12nfu/warikapp/pull/132)。
-- **実例**(2026-12):
+- **現行**: `npm audit` は PR の差分ではなく、lockfile にある依存の全体を見る。そのため、main の依存に high か critical の勧告が出ると、依存に触れていない PR の `quality-gates` も手順2で落ちる。moderate だけなら落ちない(`--audit-level=high`)。根拠: [ci.yml](../../.github/workflows/ci.yml) の手順、PR [#130](https://github.com/yamk12nfu/warikapp/pull/130)・[#132](https://github.com/yamk12nfu/warikapp/pull/132)。
+- **実例**(根拠は各 PR の本文):
   - 検証スキルだけを変える PR [#129](https://github.com/yamk12nfu/warikapp/pull/129) は、main の audit が落ちていたため、直す PR を待った(PR #130 本文)。
   - PR [#130](https://github.com/yamk12nfu/warikapp/pull/130)(2026-12-17 merge)で convex・ws・cross-spawn の勧告を解消した。
   - その後も、vitest 経由で入る `vite` 8.3.5 に critical の勧告が出て、main は落ちたままだった。PR [#132](https://github.com/yamk12nfu/warikapp/pull/132)(2026-12-19 merge)で vite を 8.3.8 に上げて解消した。
-- **直し方としてやったこと**(PR #130・#132):
-  - 勧告を解消できる最小の更新にとどめ、`overrides` は使わない。
+- **直し方としてやったこと**(PR #130・#132 の本文。2026-12-17・2026-12-19 merge)。状態は **現行**: そのとき入れた convex 1.51.2・ws 8.23.1・vite 8.3.8 が、今の main の lockfile にある(2026-12-21 確認):
+  - `overrides` は使わない。PR #130 は、勧告を解消する最小の依存更新を目指した。
   - 間接依存を上げたいときは、固定している親を見る。`ws` は convex が版を完全一致で固定していて、convex 自身にも high の勧告があったので、convex 本体を上げた(PR #130)。
-  - `vite` は `package.json` を変えずに lockfile だけで上げた。`npm update vite` だと 8.4 系まで上がるので、8.3 系の最新パッチに留めた(PR #132)。
+  - `vite` は `package.json` を変えずに lockfile だけで上げた。勧告の対象は 8.3.0〜8.3.6。`npm update vite` だと 8.4 系まで上がるので、8.3 系の最新パッチ 8.3.8 に留めた(PR #132)。
   - moderate の勧告は high 未満なので、どちらの PR でも扱わなかった。
 
 ## 開発で得た知見
 
+状態はどれも **現行**(PR の時点の観察)。
+
 - **lockfile は npm 11 の形式で更新する**: npm 10 で作ると `libc` の欄が落ちて、関係のない差分が出る。根拠: PR [#130](https://github.com/yamk12nfu/warikapp/pull/130)(2026-12-17 merge)。
-- **負荷が高いと vitest がタイムアウトで落ちることがある**: マシンの負荷が非常に高いとき、5 秒のタイムアウトに当たって数件落ち、負荷が下がると全件通った。根拠: PR [#130](https://github.com/yamk12nfu/warikapp/pull/130)。
+- **負荷が高いと vitest がタイムアウトで落ちることがある**: マシンの負荷が非常に高いとき、5 秒のタイムアウトに当たって数件落ちた。その後は4回続けて全件通り、PR では負荷による揺れと判断した。根拠: PR [#130](https://github.com/yamk12nfu/warikapp/pull/130)(2026-12-17 merge)。
 - エージェントから `next build` を起動したときに一度止まる件は [デプロイと Node の版](deploy-node.md#開発で得た知見) を参照。
 
 ## 未確認
 
-- `quality-gates` が main のブランチ保護で必須の check になっているかは、リポジトリからは確かめられない。
+- `quality-gates` が main のブランチ保護で必須の check になっているかは、リポジトリの中のファイルからは確かめられない(2026-12-21)。
