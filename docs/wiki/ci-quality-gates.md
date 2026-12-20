@@ -22,7 +22,7 @@
 ## main で audit が赤いと、関係のない PR も赤くなる
 
 - **現行**: `npm audit` は PR の差分ではなく、lockfile にある依存の全体を見る。そのため、main の依存に high か critical の勧告が出ると、依存に触れていない PR の `quality-gates` も手順2で落ちる。moderate だけなら落ちない(`--audit-level=high`)。根拠: [ci.yml](../../.github/workflows/ci.yml) の手順、PR [#130](https://github.com/yamk12nfu/warikapp/pull/130)・[#132](https://github.com/yamk12nfu/warikapp/pull/132)。
-- **実例**(根拠は各 PR の本文):
+- **実例**(状態は **廃止**: どれも解消済み。根拠は各 PR の本文):
   - 検証スキルだけを変える PR [#129](https://github.com/yamk12nfu/warikapp/pull/129) は、main の audit が落ちていたため、直す PR を待った(PR #130 本文)。
   - PR [#130](https://github.com/yamk12nfu/warikapp/pull/130)(2026-12-17 merge)で convex・ws・cross-spawn の勧告を解消した。
   - その後も、vitest 経由で入る `vite` 8.3.5 に critical の勧告が出て、main は落ちたままだった。PR [#132](https://github.com/yamk12nfu/warikapp/pull/132)(2026-12-19 merge)で vite を 8.3.8 に上げて解消した。

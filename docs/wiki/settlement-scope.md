@@ -2,7 +2,7 @@
 
 1回の精算が、どの支出を対象にするか。
 
-- 画面での見え方(古い順に最大200件、残りは次回、下書きがあると始められない、差額0円はその場で完了): [architecture.md §3.1](../architecture.md#31-支出の登録--一覧--精算)
+- 画面での見え方: [architecture.md §3.1](../architecture.md#31-支出の登録--一覧--精算)
 - 要件: [requirements.md F-007](../requirements.md#f-007-精算)
 - 上限を200件にした理由(読み取りバイト数と Convex の読み取り上限)と、エラーにせず次回に回す方式にした理由: [implementation-plan.md §9.1](../implementation-plan.md#91-差額計算)。同じ説明が [convex/settlements.ts](../../convex/settlements.ts) の `MAX_UNSETTLED_EXPENSES` のコメントにもある。
 
@@ -20,7 +20,7 @@
 ## 月次の上限
 
 - **現行**: 月次の家計簿の1か月の上限 `MAX_MONTH_EXPENSES`([lib/month-book.ts](../../lib/month-book.ts))は、精算の上限と同じ値であることを型(`satisfies`)で確かめている([convex/monthBook.ts](../../convex/monthBook.ts)、2026-12-21 確認)。上限を超えたときの見え方は [architecture.md §3.4](../architecture.md#34-そのほかの流れ要点のみ)。
-- 月次の上限を精算と同じ値にした理由は未記載。
+- **未確認**: 月次の上限を精算と同じ値にした理由は未記載([lib/month-book.ts](../../lib/month-book.ts)・[convex/monthBook.ts](../../convex/monthBook.ts) にコメントが無い。2026-12-21 確認)。
 
 ## 未確認
 
