@@ -3,6 +3,7 @@
 今の warikapp が「何でできていて」「どうつながり」「主な操作がどう流れるか」を1か所で見るための図。
 仕様の正本は [requirements.md](requirements.md)、MCP の設計は [mcp-server-plan.md](mcp-server-plan.md)、本番構成の手順は [deployment.md](deployment.md)。
 ここに書くのは **main にすでにある実装だけ**。構想中のものは末尾の「未実装の構想」に分けて置く。
+用語・設計判断の理由・開発で得た知見は [製品 Wiki](wiki/index.md) にある。
 
 > [requirements.md §6.3](requirements.md) のシステム構成図は MVP 設計時のもので、リモート MCP サーバー・Web Push・定期処理・CSV 出力などは載っていない。今の全体像はこの文書を見る。
 
