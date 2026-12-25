@@ -25,3 +25,8 @@ work.
 
 <!-- To turn this off, run npx convex ai-files disable. -->
 <!-- END:convex-agent-rules -->
+
+## Before reading the docs above
+
+Both doc sets live in `node_modules/`, so they do not exist right after a clone
+or in a new git worktree. If they are missing, run `npm ci` first.

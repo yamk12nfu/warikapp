@@ -11,7 +11,7 @@ disable-model-invocation: true
 ## 前提
 
 - 正本は `docs/requirements.md`(仕様)と `docs/implementation-plan.md`(手順)。まず該当Phaseの節を読む
-- `convex/` 配下のコードを書く場合は、先に `convex/_generated/ai/guidelines.md` を読む
+- `convex/` 配下のコードを書く場合は、先に `node_modules/convex/docs/what-to-use-when.md` と、`node_modules/convex/docs/` の該当ガイドを読む(無ければ先に `npm ci`)
 - `git status` がcleanであることを確認。未コミットの変更があればユーザーに確認する
 
 ## フロー
