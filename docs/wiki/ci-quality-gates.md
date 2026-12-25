@@ -26,6 +26,7 @@
   - 検証スキルだけを変える PR [#129](https://github.com/yamk12nfu/warikapp/pull/129) は、main の audit が落ちていたため、直す PR を待った(PR #130 本文)。
   - PR [#130](https://github.com/yamk12nfu/warikapp/pull/130)(2026-12-17 merge)で convex・ws・cross-spawn の勧告を解消した。
   - その後も、vitest 経由で入る `vite` 8.3.5 に critical の勧告が出て、main は落ちたままだった。PR [#132](https://github.com/yamk12nfu/warikapp/pull/132)(2026-12-19 merge)で vite を 8.3.8 に上げて解消した。
+  - 2026-12-26 に、jsdom 経由で入る `parse5` 8.0.1 に high の勧告([GHSA-wp8c-jm64-5g84](https://github.com/advisories/GHSA-wp8c-jm64-5g84))が出ているのを見つけた。PR [#135](https://github.com/yamk12nfu/warikapp/pull/135) で lockfile だけを 8.1.1 に上げて解消した。
 - **直し方としてやったこと**(PR #130・#132 の本文。2026-12-17・2026-12-19 merge)。状態は **現行**: そのとき入れた convex 1.51.2・ws 8.23.1・vite 8.3.8 が、今の main の lockfile にある(2026-12-21 確認):
   - `overrides` は使わない。PR #130 は、勧告を解消する最小の依存更新を目指した。
   - 間接依存を上げたいときは、固定している親を見る。`ws` は convex が版を完全一致で固定していて、convex 自身にも high の勧告があったので、convex 本体を上げた(PR #130)。

@@ -25,3 +25,16 @@ work.
 
 <!-- To turn this off, run npx convex ai-files disable. -->
 <!-- END:convex-agent-rules -->
+
+## Before reading the docs above
+
+Both doc sets live in `node_modules/`, so they do not exist right after a clone
+or in a new git worktree. If they are missing, run `npm ci` first.
+
+## Convex skills and production
+
+The `convex-*` skills are vendored from upstream, and several of them deploy,
+migrate, seed or set env vars without asking first. This rule wins over them:
+get the user's explicit yes, each time, before anything that touches the
+production Convex deployment. Pass secrets to `npx convex env set NAME` without
+the value on the command line.
