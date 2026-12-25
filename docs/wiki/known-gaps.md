@@ -2,7 +2,11 @@
 
 気づいているが、まだ直していないこと。状態の「現行」は、その問題が今の main にあることを表す。直したら、その PR 番号を書いて「廃止」に移す。
 
-今、「現行」の項目は無い。
+## 現行
+
+| # | 状態 | 内容 | 根拠 |
+|---|---|---|---|
+| 5 | 現行 | **配布元の Convex スキルに、無いものへの案内がある**: `convex-sentinel` は npm に無い `@convex-dev/sentinel` を入れるよう書き、`convex` は入っていない `convex-add` スキルを案内する。`convex-create-component` の `advanced-patterns.md` には、handler の引数に無い `args` を使う例がある。`npx convex ai-files update` が管理するファイルなので、手では直していない | [convex-sentinel](../../.agents/skills/convex-sentinel/SKILL.md)、[convex](../../.agents/skills/convex/SKILL.md)、`npm view @convex-dev/sentinel` が 404(2026-12-26 確認) |
 
 ## 廃止(直したもの)
 
