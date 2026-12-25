@@ -22,4 +22,4 @@
 
 - **現行**: **AI エージェントから `next build` を起動すると一度止まる**: next 16.4.4 は、エージェントから起動されたときだけ更新の案内(`SecurityFatalError`)を出して一度止まる。すぐに再実行すると続く。CI では止まらない。根拠: PR [#130](https://github.com/yamk12nfu/warikapp/pull/130)・[#132](https://github.com/yamk12nfu/warikapp/pull/132)(2026-12-17・2026-12-19 merge)。`next dev` での同じ挙動と、その扱いは [verify-warikapp の Launch](../../.claude/skills/verify-warikapp/SKILL.md#launch) にある。
 - **廃止(PR #131 で解消)**: convex を 1.51 に上げた直後は、手元で `npx convex dev` を走らせるたびに、AGENTS.md・CLAUDE.md の Convex の案内が新しい形に書き換わっていた(CI と Vercel では書き換えない)。根拠: PR [#130](https://github.com/yamk12nfu/warikapp/pull/130)(2026-12-17 merge)。
-- **現行**: PR [#131](https://github.com/yamk12nfu/warikapp/pull/131)(2026-12-19 merge)で CLI が書く内容をそのまま取り込み、`convex dev` を走らせても書き込みが起きないことを確かめた。残った課題は [既知の未対応](known-gaps.md)。
+- **現行**: PR [#131](https://github.com/yamk12nfu/warikapp/pull/131)(2026-12-19 merge)で CLI が書く内容をそのまま取り込み、`convex dev` を走らせても書き込みが起きないことを確かめた。そのとき残した課題は PR [#135](https://github.com/yamk12nfu/warikapp/pull/135) で直した([既知の未対応](known-gaps.md))。
