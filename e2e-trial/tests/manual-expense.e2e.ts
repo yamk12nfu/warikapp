@@ -1,6 +1,6 @@
 import { test } from '@e2e-dev/web';
 import { expect } from 'e2e';
-import { addExpense, convexRow, newMark, signedBalance } from './support.ts';
+import { addExpense, convexRow, currentMember, newMark, signedBalance } from './support.ts';
 
 // features/manual-expense.md の manual-save(入口 = URL 直打ち)
 test('支出の手入力: 登録するとホーム・詳細・DB に出る', { session: 'starter' }, async ({ app, browser, screen }) => {
@@ -21,7 +21,11 @@ test('支出の手入力: 登録するとホーム・詳細・DB に出る', { s
   await row.tap();
   await expect(browser).toHaveURL(/\/expenses\/[a-z0-9]+$/);
   const id = new URL(await browser.url()).pathname.split('/').pop()!;
-  expect(await convexRow('expenses', id)).toMatchObject({
-    storeName: `${mark} ストア`, totalAmount: 250, status: 'confirmed', items: [{ price: 250 }],
+  await expect(screen.getByText(`${mark} ストア`).first()).toBeVisible();
+  const item = screen.getByRole('listitem').filter({ hasText: `${mark} 牛乳` }).first();
+  await expect(item).toContainText('¥250');
+  const { coupleId } = await currentMember(browser);
+  expect(await convexRow('expenses', id, coupleId)).toMatchObject({
+    storeName: `${mark} ストア`, totalAmount: 250, status: 'confirmed', items: [{ name: `${mark} 牛乳`, price: 250 }],
   });
 });

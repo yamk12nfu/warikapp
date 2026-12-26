@@ -40,6 +40,8 @@ export async function signIn(browser: Browser, baseUrl: string, user: keyof type
   const ticket = new URL(stdout.trim()).searchParams.get('__clerk_ticket')!;
   await browser.goto('/login');
   await expect.poll(() => browser.evaluate<boolean>('window.Clerk?.loaded === true')).toBe(true);
+  // 別の場所へ転送されていたら、チケットを渡さない
+  if (new URL(await browser.url()).origin !== new URL(baseUrl).origin) throw new Error('/login がアプリの外へ転送された');
   // チケット付き URL を開くと、遷移先として report.json と trace.md に URL ごと残る。
   // そのため URL には載せず、画面の Clerk に直接渡す。
   await browser.evaluate(async (t: string) => {
@@ -55,15 +57,36 @@ export async function signIn(browser: Browser, baseUrl: string, user: keyof type
     .toBe(USERS[user]);
 }
 
-/** 画面から取った ID の行だけを Convex dev から読む(他世帯の行は返さない・出力しない)。 */
-export async function convexRow(table: 'expenses' | 'settlements', id: string): Promise<Record<string, unknown> | null> {
+async function convexData(table: string, ...args: string[]): Promise<Record<string, unknown>[]> {
   const { stdout } = await run(
-    'npx', ['convex', 'data', table, '--limit', '50', '--order', 'desc', '--format', 'jsonl'],
-    { cwd: root, maxBuffer: 32 * 1024 * 1024 },
+    'npx', ['convex', 'data', table, ...args, '--format', 'jsonl'], { cwd: root, maxBuffer: 32 * 1024 * 1024 },
   );
-  const rows = stdout.split('\n').filter((l) => l.startsWith('{')).map((l) => JSON.parse(l) as Record<string, unknown>);
-  return rows.find((r) => r._id === id) ?? null;
+  return stdout.split('\n').filter((l) => l.startsWith('{')).map((l) => JSON.parse(l) as Record<string, unknown>);
 }
+
+export interface Member { _id: string; coupleId: string }
+
+/** 今ログインしている人の、有効な members の行。 */
+export async function currentMember(browser: Browser): Promise<Member> {
+  await expect.poll(() => browser.evaluate<boolean>('Boolean(window.Clerk?.user)')).toBe(true);
+  const userId = await browser.evaluate<string>('window.Clerk.user.id');
+  const mine = (await convexData('members', '--limit', '1000'))
+    .filter((r) => r.leftAt == null && String(r.tokenIdentifier ?? '').endsWith(`|${userId}`));
+  if (mine.length !== 1) throw new Error(`有効な members の行が ${mine.length} 件`);
+  return { _id: String(mine[0]._id), coupleId: String(mine[0].coupleId) };
+}
+
+/** 画面から取った ID の行を Convex dev から読む。自分の世帯の行でなければ、中身を出さずに失敗させる。 */
+export async function convexRow(
+  table: 'expenses' | 'settlements', id: string, coupleId: string,
+): Promise<Record<string, unknown>> {
+  const row = (await convexData(table, '--limit', '50', '--order', 'desc'))
+    .find((r) => r._id === id && r.coupleId === coupleId);
+  if (!row) throw new Error(`${table} の新しい50行に、この世帯の対象の行が無い`);
+  return row;
+}
+
+export const yen = (n: number) => `¥${n.toLocaleString('ja-JP')}`;
 
 /** ホームの未精算差額。検証エージェントの受け取り側を正とする。 */
 export async function signedBalance(screen: Screen): Promise<number> {
@@ -77,7 +100,6 @@ export async function signedBalance(screen: Screen): Promise<number> {
 
 /** 手入力フォームで折半の支出を1件登録し、ホームに戻るところまで。 */
 export async function addExpense(screen: Screen, browser: Browser, mark: string, price: number): Promise<void> {
-  const yen = (n: number) => `¥${n.toLocaleString('ja-JP')}`;
   await browser.goto('/expenses/new/manual');
   await expect(screen.getByRole('heading', '支出を手入力')).toBeVisible();
   const submit = screen.getByRole('button', 'この支出を登録する');
