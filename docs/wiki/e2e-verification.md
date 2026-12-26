@@ -4,6 +4,7 @@
 
 - **現行**: アプリを起動して画面から確かめる手順は [verify-warikapp スキル](../../.claude/skills/verify-warikapp/SKILL.md) にある。対象の環境、起動([Launch](../../.claude/skills/verify-warikapp/SKILL.md#launch))、ログインと2人の切り替え([Drive](../../.claude/skills/verify-warikapp/SKILL.md#drive))、証跡の残し方はスキルを見る。機能ごとの手順は [features/](../../.claude/skills/verify-warikapp/features/README.md)。根拠: PR [#129](https://github.com/yamk12nfu/warikapp/pull/129)(2026-12-19 merge)。
 - **現行**: PR #129 が通した経路は、起動 → ログイン → 手入力で支出を登録 → ホームの一覧 → 精算の開始 → 相手が確認して完了 → 開始者の差額 ¥0 → 固定費 → 月次(PR #129 の E2E 節)。仕様のチェックリストは [verification-checklist.md](../verification-checklist.md)。
+- **現行**: 手入力の登録と精算の2本は、手元で動かす自動テストもある。AI のモデルは呼ばず、CI では動かさない。PR の証拠は、このテストではなく verify-warikapp で残す。動かし方と注意は [e2e-trial の README](../../e2e-trial/README.md)(2026-12-26 確認)。
 
 ## 2人の切り替えで気をつけること
 
