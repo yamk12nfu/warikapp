@@ -17,4 +17,11 @@ crons.cron(
   {},
 );
 
+crons.cron(
+  "send settlement reminders on Sunday evenings JST",
+  "0 11 * * 0",
+  internal.settlementReminders.sweep,
+  {},
+);
+
 export default crons;

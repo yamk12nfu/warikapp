@@ -31,6 +31,7 @@ import type * as push from "../push.js";
 import type * as pushSend from "../pushSend.js";
 import type * as rateLimits from "../rateLimits.js";
 import type * as receipts from "../receipts.js";
+import type * as settlementReminders from "../settlementReminders.js";
 import type * as settlements from "../settlements.js";
 import type * as uploads from "../uploads.js";
 
@@ -64,6 +65,7 @@ declare const fullApi: ApiFromModules<{
   pushSend: typeof pushSend;
   rateLimits: typeof rateLimits;
   receipts: typeof receipts;
+  settlementReminders: typeof settlementReminders;
   settlements: typeof settlements;
   uploads: typeof uploads;
 }>;

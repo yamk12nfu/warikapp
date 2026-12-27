@@ -34,6 +34,7 @@ export const itemValidator = v.object({
 export default defineSchema({
   couples: defineTable({
     name: v.string(), // 省略時「わたしたち」
+    settlementReminderSentAt: v.optional(v.number()), // 前回の精算リマインダー送信日時(エポックms)
   }),
 
   members: defineTable({

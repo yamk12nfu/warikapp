@@ -17,6 +17,15 @@ export function buildSettlementRequestPayload({
   };
 }
 
+export function buildSettlementReminderPayload() {
+  return {
+    title: "そろそろ精算しませんか",
+    body: "前回の精算から1か月以上たちました。差額を確認できます",
+    url: "/settlement",
+    tag: "settlement-reminder",
+  };
+}
+
 export function urlBase64ToUint8Array(value: string): Uint8Array<ArrayBuffer> {
   const base64 = value.replace(/-/g, "+").replace(/_/g, "/");
   const padded = base64.padEnd(Math.ceil(base64.length / 4) * 4, "=");
