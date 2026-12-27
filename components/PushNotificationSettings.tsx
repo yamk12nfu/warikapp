@@ -171,7 +171,7 @@ export default function PushNotificationSettings() {
             disabled
             className={`${primaryButtonClass} w-full`}
           >
-            精算の確認依頼を通知する
+            精算の通知を受け取る
           </button>
         </>
       ) : (
@@ -180,12 +180,12 @@ export default function PushNotificationSettings() {
             type="button"
             role="switch"
             aria-checked={enabled}
-            aria-label="精算の確認依頼を通知する"
+            aria-label="精算の通知を受け取る"
             disabled={busy || statusLoading}
             onClick={handleToggle}
             className={`${primaryButtonClass} flex w-full items-center justify-between`}
           >
-            <span>精算の確認依頼を通知する</span>
+            <span>精算の通知を受け取る</span>
             <span>{enabled ? "オン" : "オフ"}</span>
           </button>
           {permission === "denied" && !enabled && (

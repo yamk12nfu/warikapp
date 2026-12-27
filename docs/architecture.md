@@ -62,6 +62,7 @@ flowchart TB
     Sched -->|未使用画像の削除| Files
     NodeAct -->|画像を読む| Files
     NodeAct -->|レシート画像| AI
+    Sched -->|週次の判定で通知を予約| NodeAct
     NodeAct -->|VAPID で送信| PushSvc
     SW <-->|通知を受け取る| PushSvc
 
@@ -77,7 +78,7 @@ flowchart TB
 | 箱 | 中身 | 主なファイル |
 |---|---|---|
 | ブラウザ / PWA | スマホ向けの画面。Convex の購読で即時に反映される | `app/(app)/`、`components/`、`components/ConvexClientProvider.tsx`、`app/manifest.ts` |
-| Service Worker | 届いた精算の確認依頼の通知を表示し、タップで画面を開く。購読そのものは設定画面がブラウザの Push API で行い、`push.subscribe` で Convex に保存する | `public/sw.js`、`components/ServiceWorkerRegistration.tsx`、`components/PushNotificationSettings.tsx` |
+| Service Worker | 届いた精算の通知(確認依頼と、精算をうながす通知)を表示し、タップで画面を開く。購読そのものは設定画面がブラウザの Push API で行い、`push.subscribe` で Convex に保存する | `public/sw.js`、`components/ServiceWorkerRegistration.tsx`、`components/PushNotificationSettings.tsx` |
 | Proxy | ページ要求(画像・manifest・`sw.js` などの静的ファイルは対象外)のうち、`/login` 配下と MCP 用の3パス以外は、未ログインなら `/login` へ戻す | `proxy.ts`(加えて各ページの `lib/server-auth.ts`) |
 | Server Action | アカウント削除。世帯からの退出を Convex で行ってから Clerk のユーザーを消す | `app/(app)/settings/actions.ts` |
 | MCP エンドポイント | 読み取り専用のツール4つ(未精算差額・支出一覧・月次集計・品目内訳)。Origin(付いている場合)と OAuth トークン(`profile` スコープ必須)を検証し、Convex の内部 API を呼ぶ | `app/mcp/route.ts`、`lib/mcp/`(`client.ts`、`tools/`) |
@@ -85,8 +86,8 @@ flowchart TB
 | Clerk | 画面のログイン(Google)と、MCP 用の OAuth。Convex は Clerk の JWT を検証する | `convex/auth.config.ts`、`lib/authorized-parties.ts` |
 | 公開関数 | 世帯のデータを扱う関数は冒頭の `requireMember` で本人と世帯メンバーかを確かめる。例外は、未ログイン・未所属なら null、所属済みなら本人のメンバーID・世帯ID・表示名だけを返す `couples.currentMember` と、世帯の作成・参加・退出(ログインだけを確かめ、それぞれ個別の条件を見る) | `convex/couples.ts`、`expenses.ts`、`uploads.ts`、`receipts.ts`、`fixedCosts.ts`、`settlements.ts`、`monthBook.ts`、`budgets.ts`、`notices.ts`、`push.ts`、`export.ts`、`convex/lib/auth.ts` |
 | HTTP action /mcp/* | Next.js からだけ呼ばれる内部 API。共有シークレットを確かめ、userId からメンバーと世帯を引き、メンバー単位のレート制限を掛けてから読む | `convex/http.ts`、`convex/mcp.ts` |
-| Node action | `receipts.parse`(画面から直接呼ぶ公開 action。File Storage の画像を読んで AI に送る)と `pushSend.settlementRequested`(精算開始時に scheduler で予約される内部 action) | `convex/receipts.ts`、`convex/ai/`、`convex/pushSend.ts` |
-| 定期処理 | 固定費の当月分の計上(毎日 00:05 JST)。アップロード台帳に登録済みで支出に使われないまま24時間を過ぎた画像の削除(毎日 03:30 JST、File Storage の実体と台帳の行を消す) | `convex/crons.ts` |
+| Node action | `receipts.parse`(画面から直接呼ぶ公開 action。File Storage の画像を読んで AI に送る)と `pushSend`(scheduler で予約される内部 action。精算開始時の `settlementRequested` と、定期処理からの `settlementReminder`) | `convex/receipts.ts`、`convex/ai/`、`convex/pushSend.ts` |
+| 定期処理 | 固定費の当月分の計上(毎日 00:05 JST)。アップロード台帳に登録済みで支出に使われないまま24時間を過ぎた画像の削除(毎日 03:30 JST、File Storage の実体と台帳の行を消す)。精算をうながす通知の判定(毎週日曜 20:00 JST、条件は [精算をうながす通知](wiki/settlement-reminder.md)) | `convex/crons.ts`、`convex/settlementReminders.ts` |
 | レート制限 | AI 読み取り 30回/時/世帯、アップロード URL 発行 60回/時/世帯(いずれも固定窓)。MCP はメンバーごとのトークンバケットで 120回/時 補充、一度に最大20回 | `convex/rateLimits.ts`、`convex/convex.config.ts` |
 | DB | 世帯・メンバー・招待・支出・固定費・予算・精算・お知らせ・プッシュ購読・アップロード台帳 | `convex/schema.ts` |
 
@@ -107,7 +108,7 @@ flowchart TB
 | 月次の家計簿(合計・二人の支払と負担・分類別・予算・直近6か月の負担の推移) | `/months`、`/months/[YYYY-MM]` | `monthBook.month` / `categoryItems`、`budgets.forMonth` / `setForMonth` | `app/(app)/months/`、`lib/use-month-book.ts`、`lib/month-book.ts`、`lib/budget.ts` |
 | 精算(開始・確認・取り下げ・差し戻し) | `/settlement` | `settlements.current` / `start` / `confirm` / `release` | `app/(app)/settlement/`、`lib/settlement.ts`、`convex/lib/settlementScope.ts` |
 | 精算履歴・内訳・直近の取り消し | `/settlements`、`/settlements/[id]` | `settlements.list` / `detail` / `cancel` | `app/(app)/settlements/` |
-| 精算の確認依頼の通知 | `/settings` で ON/OFF | `push.vapidPublicKey` / `subscribe` / `unsubscribe` / `isSubscribed`、`pushSend.settlementRequested` | `components/PushNotificationSettings.tsx`、`convex/push.ts`、`convex/pushSend.ts`、`lib/push.ts` |
+| 精算の通知(確認依頼と、精算をうながす通知) | `/settings` で ON/OFF(スイッチは1つ) | `push.vapidPublicKey` / `subscribe` / `unsubscribe` / `isSubscribed`、`pushSend.settlementRequested` / `settlementReminder`、`settlementReminders.sweep` / `remindCouple` | `components/PushNotificationSettings.tsx`、`convex/push.ts`、`convex/pushSend.ts`、`convex/settlementReminders.ts`、`lib/push.ts` |
 | CSV 出力(支出と精算履歴) | `/settings` | `export.csv` | `components/CsvExport.tsx`、`convex/export.ts`、`lib/csv.ts` |
 | Claude から読む(MCP) | `/mcp` | HTTP `/mcp/balance` ・ `/mcp/expenses` ・ `/mcp/summary` ・ `/mcp/expense` | `app/mcp/route.ts`、`lib/mcp/`、`convex/http.ts`、`convex/mcp.ts` |
 
@@ -233,6 +234,5 @@ sequenceDiagram
 | [#119](https://github.com/yamk12nfu/warikapp/issues/119) | 月次に「記録した件数」を出す |
 | [#120](https://github.com/yamk12nfu/warikapp/issues/120) | 返品・返金を次回精算で相殺する |
 | [#121](https://github.com/yamk12nfu/warikapp/issues/121) | レシート品目の分類を履歴・AI で自動提案する |
-| [#122](https://github.com/yamk12nfu/warikapp/issues/122) | 「そろそろ精算」の穏やかなリマインド(通知種別の ON/OFF 含む) |
 | [#123](https://github.com/yamk12nfu/warikapp/issues/123) | 支出の検索と「前回いつ買った?」表示 |
 | [#124](https://github.com/yamk12nfu/warikapp/issues/124) | MCP から下書き支出を登録するツール |
