@@ -19,7 +19,11 @@ function pushOptions(): RequestOptions | null {
     console.warn("Web Push は VAPID 環境変数が未設定のため送信しません");
     return null;
   }
-  return { vapidDetails: { subject, publicKey, privateKey } };
+  return {
+    vapidDetails: { subject, publicKey, privateKey },
+    // 応答しない通知先で止まらず、残りの端末への送信に進む
+    timeout: 10_000,
+  };
 }
 
 async function sendToMember(
