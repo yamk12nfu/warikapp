@@ -22,42 +22,38 @@ function pushOptions(): RequestOptions | null {
   return { vapidDetails: { subject, publicKey, privateKey } };
 }
 
-async function sendToMembers(
+async function sendToMember(
   ctx: ActionCtx,
-  memberIds: Id<"members">[],
-  notification: ReturnType<typeof buildSettlementRequestPayload>,
+  memberId: Id<"members">,
+  payload: string,
   options: RequestOptions,
-) {
-  const payload = JSON.stringify(notification);
-  for (const memberId of memberIds) {
-    const subscriptions = await ctx.runQuery(internal.push.listForMember, {
-      memberId,
-    });
-    for (const subscription of subscriptions) {
-      try {
-        await sendNotification(subscription, payload, options);
-      } catch (error) {
-        const statusCode =
-          error instanceof WebPushError ? error.statusCode : undefined;
-        if (shouldDropSubscription(statusCode)) {
-          try {
-            await ctx.runMutation(internal.push.removeByEndpoint, {
-              endpoint: subscription.endpoint,
-              memberId,
-            });
-          } catch (cleanupError) {
-            console.error(
-              "期限切れの Web Push 購読を削除できませんでした",
-              cleanupError,
-            );
-          }
-          continue;
+): Promise<void> {
+  const subscriptions = await ctx.runQuery(internal.push.listForMember, {
+    memberId,
+  });
+  for (const subscription of subscriptions) {
+    try {
+      await sendNotification(subscription, payload, options);
+    } catch (error) {
+      const statusCode =
+        error instanceof WebPushError ? error.statusCode : undefined;
+      if (shouldDropSubscription(statusCode)) {
+        try {
+          await ctx.runMutation(internal.push.removeByEndpoint, {
+            endpoint: subscription.endpoint,
+            memberId,
+          });
+        } catch (cleanupError) {
+          console.error(
+            "期限切れの Web Push 購読を削除できませんでした",
+            cleanupError,
+          );
         }
-        console.error("Web Push 通知を送信できませんでした", error);
+        continue;
       }
+      console.error("Web Push 通知を送信できませんでした", error);
     }
   }
-  return null;
 }
 
 export const settlementRequested = internalAction({
@@ -71,12 +67,13 @@ export const settlementRequested = internalAction({
       args,
     );
     if (details === null) return null;
-    return await sendToMembers(
+    await sendToMember(
       ctx,
-      [details.memberId],
-      buildSettlementRequestPayload(details),
+      details.memberId,
+      JSON.stringify(buildSettlementRequestPayload(details)),
       options,
     );
+    return null;
   },
 });
 
@@ -85,11 +82,11 @@ export const settlementReminder = internalAction({
   handler: async (ctx, { memberIds }): Promise<null> => {
     const options = pushOptions();
     if (!options) return null;
-    return await sendToMembers(
-      ctx,
-      memberIds,
-      buildSettlementReminderPayload(),
-      options,
+    const payload = JSON.stringify(buildSettlementReminderPayload());
+    // 片方の通知先が応答しなくても、もう片方に届くよう並行して送る
+    await Promise.all(
+      memberIds.map((memberId) => sendToMember(ctx, memberId, payload, options)),
     );
+    return null;
   },
 });

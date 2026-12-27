@@ -261,3 +261,27 @@ test.each([404, 410])(
     ).toBe(true);
   },
 );
+
+test("片方の通知先が応答しなくても相手に送る", async () => {
+  const { t, subscribeBoth, addExpense } = await setupCouple();
+  await subscribeBoth();
+  await addExpense("2026-01-01");
+  let release = () => {};
+  vi.mocked(sendNotification).mockImplementation(({ endpoint }) => {
+    const sent = { statusCode: 201, headers: {}, body: "" };
+    if (endpoint !== aliceEndpoint) return Promise.resolve(sent);
+    return new Promise((resolve) => {
+      release = () => resolve(sent);
+    });
+  });
+
+  const swept = sweep(t, "2026-01-31T20:00");
+  await vi.waitFor(() =>
+    expect(notifications()).toContainEqual({
+      endpoint: bobEndpoint,
+      payload: reminder,
+    }),
+  );
+  release();
+  await swept;
+});

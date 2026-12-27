@@ -62,6 +62,7 @@ flowchart TB
     Sched -->|未使用画像の削除| Files
     NodeAct -->|画像を読む| Files
     NodeAct -->|レシート画像| AI
+    Sched -->|週次の判定で通知を予約| NodeAct
     NodeAct -->|VAPID で送信| PushSvc
     SW <-->|通知を受け取る| PushSvc
 

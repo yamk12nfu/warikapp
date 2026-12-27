@@ -2,21 +2,12 @@ import { v } from "convex/values";
 import { dateInJst } from "../lib/date";
 import { calcNetBalance } from "../lib/settlement";
 import { internal } from "./_generated/api";
-import type { Id } from "./_generated/dataModel";
-import { internalMutation, type MutationCtx } from "./_generated/server";
+import { internalMutation } from "./_generated/server";
 import { listActiveMembers } from "./lib/members";
 import { phaseOf } from "./lib/settlementScope";
 import { collectUnsettled } from "./settlements";
 
 const REMINDER_INTERVAL_DAYS = 30;
-
-async function hasSubscription(ctx: MutationCtx, coupleId: Id<"couples">) {
-  const subscription = await ctx.db
-    .query("pushSubscriptions")
-    .withIndex("by_coupleId", (q) => q.eq("coupleId", coupleId))
-    .first();
-  return subscription !== null;
-}
 
 export const sweep = internalMutation({
   args: { cursor: v.optional(v.string()) },
@@ -25,7 +16,6 @@ export const sweep = internalMutation({
       .query("couples")
       .paginate({ numItems: 25, cursor: cursor ?? null });
     for (const { _id: coupleId } of page.page) {
-      if (!(await hasSubscription(ctx, coupleId))) continue;
       // 未精算支出だけで最大約7MB読むため、世帯ごとにトランザクションを分ける。
       await ctx.scheduler.runAfter(
         0,
@@ -58,9 +48,14 @@ export const remindCouple = internalMutation({
     }
 
     const members = await listActiveMembers(ctx, coupleId);
-    if (members.length < 2 || !(await hasSubscription(ctx, coupleId))) {
-      return null;
-    }
+    if (members.length < 2) return null;
+
+    // 通知先が無い世帯を「送った」にすると、後で通知をオンにしても30日届かない。
+    const subscription = await ctx.db
+      .query("pushSubscriptions")
+      .withIndex("by_coupleId", (q) => q.eq("coupleId", coupleId))
+      .first();
+    if (subscription === null) return null;
 
     // 確認待ちの間は次の精算を開始できないため、最新の1件だけで判定できる。
     const latest = await ctx.db
