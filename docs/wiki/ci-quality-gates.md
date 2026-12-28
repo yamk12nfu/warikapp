@@ -37,7 +37,7 @@
 
 状態はどれも **現行**(PR の時点の観察)。
 
-- **lockfile は npm 11 の形式で更新する**: npm 10 で作ると `libc` の欄が落ちて、関係のない差分が出る。根拠: PR [#130](https://github.com/yamk12nfu/warikapp/pull/130)(2026-12-17 merge)。
+- **lockfile は npm 12 で更新する**([手順](dependency-install.md)。前は npm 11 だった): npm 10 で作ると `libc` の欄が落ちて、関係のない差分が出る。根拠: PR [#130](https://github.com/yamk12nfu/warikapp/pull/130)(2026-12-17 merge)。
 - **負荷が高いと vitest がタイムアウトで落ちることがある**: マシンの負荷が非常に高いとき、5 秒のタイムアウトに当たって数件落ちた。その後は4回続けて全件通り、PR では負荷による揺れと判断した。根拠: PR [#130](https://github.com/yamk12nfu/warikapp/pull/130)(2026-12-17 merge)。
 - エージェントから `next build` を起動したときに一度止まる件は [デプロイと Node の版](deploy-node.md#開発で得た知見) を参照。
 
