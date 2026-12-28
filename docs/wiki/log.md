@@ -4,7 +4,7 @@
 
 | 日付 | 要点 | リンク |
 |---|---|---|
-| 2026-12-29 | 依存の入れ方のページを足した(install スクリプトを止める、公開から7日待つ) | [依存の入れ方](dependency-install.md) |
+| 2026-12-29 | 依存の入れ方のページを足した(install スクリプトを止める、公開から7日待つ) | [依存の入れ方](dependency-install.md)、[CI の品質の関門](ci-quality-gates.md) |
 | 2026-12-27 | 精算をうながす通知([#122](https://github.com/yamk12nfu/warikapp/issues/122))のページを足した | [精算をうながす通知](settlement-reminder.md) |
 | 2026-12-26 | PR [#135](https://github.com/yamk12nfu/warikapp/pull/135) で既知の未対応の4件を直し、「廃止」に移した。CI のページに `parse5` の例を足した | [既知の未対応](known-gaps.md)、[CI の品質の関門](ci-quality-gates.md) |
 | 2026-12-21 | PR #134 の E2E の結果(古い「確認待ち」の枠は出なかった)を E2E のページに足した | [E2E の経路と制約](e2e-verification.md) |

@@ -7,8 +7,8 @@ npm の部品を乗っ取った攻撃の多くは、入れた瞬間に動くコ�
 | 設定 | 場所 | 効く npm |
 |---|---|---|
 | install スクリプトを動かさない(`ignore-scripts=true`) | [.npmrc](../../.npmrc) | すべての版 |
-| 公開から7日たった版だけを選ぶ(`min-release-age=7`) | [.npmrc](../../.npmrc) | 版を選ぶとき。npm 12 で確認、npm 10 では効かない |
-| スクリプトを確かめた結果(`allowScripts`) | [package.json](../../package.json) | npm 12 |
+| 公開から7日たった版だけを選ぶ(`min-release-age=7`) | [.npmrc](../../.npmrc) | 版を選ぶときだけ。npm 11 と 12 で確認、npm 10 では効かない |
+| スクリプトを確かめた結果(`allowScripts`) | [package.json](../../package.json) | npm 11 と 12 |
 | npm 12 未満なら警告する(`devEngines`) | [package.json](../../package.json) | npm 10 と 12 で確認 |
 
 - **許可している部品は無い**。スクリプトを持つのは次の5つで、どれも動かさずに lint・型・テスト・ビルドが通る。
@@ -21,20 +21,23 @@ npm の部品を乗っ取った攻撃の多くは、入れた瞬間に動くコ�
   | `protobufjs` | 版の書き方の注意を出す | 動作に関わらない |
   | `unrs-resolver` | 本体が無いときに取りに行く | 本体は OS ごとの別の部品で入る |
 
-- **`ignore-scripts` も入れている理由**: `allowScripts` を読むのは npm 12 だけで、CI は Node 22 に付いてくる npm 10 で動く([ci.yml](../../.github/workflows/ci.yml))。npm 10 は、この設定が無いと全部のスクリプトを動かす。
+- **`ignore-scripts` も入れている理由**: npm 10 は `allowScripts` を読まず、CI は Node 22 に付いてくる npm 10 で動く([ci.yml](../../.github/workflows/ci.yml))。この設定が無いと、npm 10 は全部のスクリプトを動かす。
 - `ignore-scripts` があると、自分たちの `package.json` の `pre*` / `post*` も動かない。今は1つも無い。
+- **7日の決まりは lockfile を後から調べない**。`npm ci` は、新しすぎる版が lockfile に入っていてもそのまま入れる。npm 10 で更新した lockfile は CI では見つからないので、下の手順を守る。
 
 ## 依存を足す・上げるとき
 
-npm 12 を使う。Mac 全体の npm を変えなくても、次で動く。
+npm 12 を使う。手元の npm を変えなくても、次で動く。npm 自身も公開から7日たった版にするため、版を最後まで書く(`npx` を起動する npm 10 には7日の決まりが効かない)。
 
 ```bash
-npx npm@12 install <部品>
+npx npm@12.2.3 install <部品>
+npx npm@12.2.3 ci          # lockfile に抜けが無いか確かめる
 ```
 
 - **7日の決まりに当たったとき**: `No matching version found … with a date before …` で止まる。待てるなら7日待つ。
-- **急ぎの脆弱性修正**: その回だけ外す。`npx npm@12 install <部品>@<版> --min-release-age-exclude=<部品>`。外れるのは名前を書いた部品だけなので、一緒に新しい部品が要るなら、それも書く。理由を PR に残す。
-- **スクリプトが要る部品を足すとき**: 中身を読み、`allowScripts` に `true` で書く。`ignore-scripts` が先に効くので、npm 12 だけで入れる形にしてから `.npmrc` の行を外す。
+- **急ぎの脆弱性修正**: その回だけ外す。`npx npm@12.2.3 install <部品>@<版> --min-release-age-exclude=<部品>`。外れるのは名前を書いた部品だけなので、一緒に出る部品もまとめて外す。Next.js なら `--min-release-age-exclude=next '--min-release-age-exclude=@next/*'`。理由を PR に残す。
+- **外し忘れに注意**: OS ごとの部品(`@next/swc-*` など)が新しすぎると、npm は何も言わずに lockfile から落とす。npm 10 の `npm ci` は通ってしまい、Next.js はビルド中に本体を自分で取りに行く。上の `npx npm@12.2.3 ci` なら `Missing: … from lock file` で止まる。
+- **スクリプトが要る部品を足すとき**: 中身を読み、`allowScripts` に `true` で書く。それでも `ignore-scripts` が先に効くので動かない。`.npmrc` の行を外してよいのは、CI・Vercel・手元のすべてが npm 12 になってから。1か所でも npm 10 が残っていると、そこで全部の部品のスクリプトが動く。
 
 ## 未確認
 

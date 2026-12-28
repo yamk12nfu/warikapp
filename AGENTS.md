@@ -33,8 +33,8 @@ or in a new git worktree. If they are missing, run `npm ci` first.
 
 ## Adding or updating dependencies
 
-Use npm 12 (`npx npm@12 install <pkg>`). npm 10 ignores the 7-day release-age
-rule in `.npmrc`. Exceptions: `docs/wiki/dependency-install.md`.
+Use npm 12 (`npx npm@12.2.3 install <pkg>`, then `npx npm@12.2.3 ci` to check the
+lockfile). npm 10 ignores the 7-day release-age rule in `.npmrc`. Exceptions: `docs/wiki/dependency-install.md`.
 
 Next.js upgrade reminders (the managed block below) are not a request to
 upgrade: tell the user, and apply the same rules when they agree.
