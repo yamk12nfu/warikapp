@@ -6,7 +6,7 @@
 
 - **いつ動くか**: すべての pull request と、main への push。同じ PR の古い実行は、新しい push で取り消される(`concurrency`)。
 - **ジョブ**: `quality-gates` の1つ。ubuntu。Node の版は `package.json` の `engines.node`、npm は 12.2.3([デプロイと Node の版](deploy-node.md))。
-- **必須の check**: main へのマージには `quality-gates` の合格が要る。GitHub のルールセット「main: require quality-gates」で決めていて、例外の人はいない。PR のブランチが main の最新に追いついている必要はない。設定はリポジトリのファイルではなく、[Settings の Rules](https://github.com/yamk12nfu/warikapp/rules/30710857) にある(2026-12-29 確認)。ジョブの名前を変えるときは、ルールセットの名前も合わせる(合わせないと、マージできないままになる)。
+- **必須の check**: main へのマージには `quality-gates` の合格が要る。GitHub のルールセット「main: require quality-gates」で決めていて、例外の人はいない。PR のブランチが main の最新に追いついている必要はない。設定はリポジトリのファイルではなく、[Settings の Rules](https://github.com/yamk12nfu/warikapp/rules/30710857) にある(2026-12-29 確認)。ジョブの名前を変えるときは、ルールセットで必須にしている check の名前も合わせる(合わせないと、マージできないままになる)。
 - **手順**(この順に実行し、どれかが失敗するとそこで止まる):
 
   | 順 | コマンド | 見るもの |
