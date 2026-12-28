@@ -31,6 +31,11 @@ work.
 Both doc sets live in `node_modules/`, so they do not exist right after a clone
 or in a new git worktree. If they are missing, run `npm ci` first.
 
+## Adding or updating dependencies
+
+Use npm 12 (`npx npm@12 install <pkg>`). npm 10 ignores the 7-day release-age
+rule in `.npmrc`. Exceptions: `docs/wiki/dependency-install.md`.
+
 ## Convex skills and production
 
 The `convex-*` skills are vendored from upstream, and several of them deploy,
