@@ -10,7 +10,7 @@
 | convex は `^1.51.2`。PR #130 で 1.42.3 から上げた。npm audit の high の勧告を解消するため | [package.json](../../package.json)、PR [#130](https://github.com/yamk12nfu/warikapp/pull/130) | 2026-12-17 merge |
 | convex の CLI は 1.49.0 から Node 22 以上を必須にしている(1.42.3 は 18 以上で動いた)。入っている convex 1.51.2 の `engines` も `node >=22.0.0` | PR [#130](https://github.com/yamk12nfu/warikapp/pull/130)、`node_modules/convex/package.json`(`npm ci` の後) | 2026-12-17 merge / 2026-12-21 確認 |
 | Node は 26(2026-10-28 から長期サポート、2029-04-30 まで)。`package.json` の `engines.node` が正本で、CI は `node-version-file` でそれを読み、Vercel は管理画面の設定より優先する。Convex の Node で動く関数(`"use node"`)だけは `convex.json` に別に書く | [package.json](../../package.json)、[ci.yml](../../.github/workflows/ci.yml)、[convex.json](../../convex.json)、[Vercel の資料](https://vercel.com/docs/functions/runtimes/node-js/node-js-versions) | 2026-12-29 確認 |
-| npm は CI も Vercel も 12.2.3 で部品を入れる。Vercel では、そのあとの `npm run build` は Node に付いてくる npm 11 で動く。版は `ci.yml` と `vercel.json` の `installCommand` の2か所にあり、上げるときは両方直す | [ci.yml](../../.github/workflows/ci.yml)、[vercel.json](../../vercel.json) | 2026-12-29 確認 |
+| npm は CI も Vercel も 12.2.3 で部品を入れる。Vercel では、そのあとの `npm run build` は Node に付いてくる npm 11 で動く。版は `ci.yml` と `vercel.json` の `installCommand` にあり、上げるときは両方直す。手元で使う手順([AGENTS.md](../../AGENTS.md)、[部品の入れ方](dependency-install.md))の版も合わせる | [ci.yml](../../.github/workflows/ci.yml)、[vercel.json](../../vercel.json) | 2026-12-29 確認 |
 | convex 1.50.0 から、スケジュールされた mutation が自分を `ctx.scheduler.cancel` すると例外になる。このコードベースには `scheduler.cancel` の呼び出しが無いので影響しない | PR [#130](https://github.com/yamk12nfu/warikapp/pull/130)、`convex/` を検索 | 2026-12-21 確認 |
 
 ## 未確認
