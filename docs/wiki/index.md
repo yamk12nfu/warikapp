@@ -10,7 +10,7 @@ warikapp の仕様・用語・設計判断とその理由・開発で得た技�
 | [用語](glossary.md) | 画面の言葉と、コード・DB の名前の対応 |
 | [精算の対象と上限件数](settlement-scope.md) | 精算の対象を古いほうから 200 件に切り出す仕組みと、その理由 |
 | [精算をうながす通知](settlement-reminder.md) | 精算が30日以上あいた世帯の二人に送る通知の条件と、その理由 |
-| [デプロイと Node の版](deploy-node.md) | Vercel のビルドが `convex deploy` を通ること、convex 1.49 以降は Node 22 以上が要ること |
+| [デプロイと Node の版](deploy-node.md) | Vercel のビルドが `convex deploy` を通ること、Node と npm の版をどこで決めているか |
 | [CI の品質の関門](ci-quality-gates.md) | `quality-gates` の手順と、main で audit が赤いと関係のない PR も赤くなること |
 | [依存の入れ方と、install スクリプト](dependency-install.md) | 入れた瞬間に動くコードを止める設定、公開から7日待つ設定、急ぎの修正の例外 |
 | [E2E の経路と制約](e2e-verification.md) | verify-warikapp で通す経路、切り替えの注意、実機で通していない分岐 |

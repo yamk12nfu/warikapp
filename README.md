@@ -14,6 +14,8 @@
 
 ## ローカル開発
 
+Node 26 と npm 12 を使う。
+
 ```bash
 npm ci
 npx convex dev   # 初回はログイン・プロジェクト選択。NEXT_PUBLIC_CONVEX_URL を .env.local に書き込む
