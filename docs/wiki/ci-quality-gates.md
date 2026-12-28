@@ -6,6 +6,7 @@
 
 - **いつ動くか**: すべての pull request と、main への push。同じ PR の古い実行は、新しい push で取り消される(`concurrency`)。
 - **ジョブ**: `quality-gates` の1つ。ubuntu。Node の版は `package.json` の `engines.node`、npm は 12.2.3([デプロイと Node の版](deploy-node.md))。
+- **必須の check**: main へのマージには `quality-gates` の合格が要る。GitHub のルールセット「main: require quality-gates」で決めていて、例外の人はいない。PR のブランチが main の最新に追いついている必要はない。設定はリポジトリのファイルではなく、[Settings の Rules](https://github.com/yamk12nfu/warikapp/rules/30710857) にある(2026-12-29 確認)。ジョブの名前を変えるときは、ルールセットで必須にしている check の名前も合わせる(合わせないと、マージできないままになる)。
 - **手順**(この順に実行し、どれかが失敗するとそこで止まる):
 
   | 順 | コマンド | 見るもの |
@@ -40,7 +41,3 @@
 - **lockfile は npm 12 で更新する**([手順](dependency-install.md)。前は npm 11 だった): npm 10 で作ると `libc` の欄が落ちて、関係のない差分が出る。根拠: PR [#130](https://github.com/yamk12nfu/warikapp/pull/130)(2026-12-17 merge)。
 - **負荷が高いと vitest がタイムアウトで落ちることがある**: マシンの負荷が非常に高いとき、5 秒のタイムアウトに当たって数件落ちた。その後は4回続けて全件通り、PR では負荷による揺れと判断した。根拠: PR [#130](https://github.com/yamk12nfu/warikapp/pull/130)(2026-12-17 merge)。
 - エージェントから `next build` を起動したときに一度止まる件は [デプロイと Node の版](deploy-node.md#開発で得た知見) を参照。
-
-## 未確認
-
-- `quality-gates` が main のブランチ保護で必須の check になっているかは、リポジトリの中のファイルからは確かめられない(2026-12-21)。
