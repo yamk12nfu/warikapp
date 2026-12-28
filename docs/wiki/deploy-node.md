@@ -9,14 +9,13 @@
 | Vercel のビルドは `npx convex deploy --cmd 'npm run build'` で動く。Convex の CLI が先に `npm run build` を実行し、成功したら Convex の関数・インデックス・スキーマを出す(途中で失敗すると後の段階は動かない)。そのため、Vercel のビルドの環境で Convex の CLI が動く必要がある | [vercel.json](../../vercel.json)、`node_modules/convex/src/cli/deploy.ts` のヘルプ文、PR [#130](https://github.com/yamk12nfu/warikapp/pull/130) | 2026-12-21 確認 / 2026-12-17 merge |
 | convex は `^1.51.2`。PR #130 で 1.42.3 から上げた。npm audit の high の勧告を解消するため | [package.json](../../package.json)、PR [#130](https://github.com/yamk12nfu/warikapp/pull/130) | 2026-12-17 merge |
 | convex の CLI は 1.49.0 から Node 22 以上を必須にしている(1.42.3 は 18 以上で動いた)。入っている convex 1.51.2 の `engines` も `node >=22.0.0` | PR [#130](https://github.com/yamk12nfu/warikapp/pull/130)、`node_modules/convex/package.json`(`npm ci` の後) | 2026-12-17 merge / 2026-12-21 確認 |
-| CI は Node 22 で動く | [.github/workflows/ci.yml](../../.github/workflows/ci.yml) | 2026-12-21 確認 |
+| Node は 26(2026-10-28 から長期サポート、2029-04-30 まで)。`package.json` の `engines.node` が正本で、CI は `node-version-file` でそれを読み、Vercel は管理画面の設定より優先する。Convex の Node で動く関数(`"use node"`)だけは `convex.json` に別に書く | [package.json](../../package.json)、[ci.yml](../../.github/workflows/ci.yml)、[convex.json](../../convex.json)、[Vercel の資料](https://vercel.com/docs/functions/runtimes/node-js/node-js-versions) | 2026-12-29 確認 |
+| npm は CI も Vercel も 12.2.3 で部品を入れる。Vercel では、そのあとの `npm run build` は Node に付いてくる npm 11 で動く。版は `ci.yml` と `vercel.json` の `installCommand` にあり、上げるときは両方直す。手元で使う手順([AGENTS.md](../../AGENTS.md)、[部品の入れ方](dependency-install.md))の版も合わせる | [ci.yml](../../.github/workflows/ci.yml)、[vercel.json](../../vercel.json) | 2026-12-29 確認 |
 | convex 1.50.0 から、スケジュールされた mutation が自分を `ctx.scheduler.cancel` すると例外になる。このコードベースには `scheduler.cancel` の呼び出しが無いので影響しない | PR [#130](https://github.com/yamk12nfu/warikapp/pull/130)、`convex/` を検索 | 2026-12-21 確認 |
 
 ## 未確認
 
-- **Node 20 のままだとデプロイが失敗する**: PR [#130](https://github.com/yamk12nfu/warikapp/pull/130)(2026-12-17 merge)は、Vercel のビルドの Node が 20.x のままだと `convex deploy` の段階でデプロイが失敗すると書いている。実際に失敗した記録はリポジトリに無い。
-- **Vercel の Node.js の版の設定**: リポジトリには Node の版の指定が無い(`package.json` に `engines` が無く、`.nvmrc` も無く、`vercel.json` にも書いていない。2026-12-21 確認)。Vercel のプロジェクト設定の値は、リポジトリからは確かめられない。PR #130 は merge 前に Project Settings の Node.js Version が 22 以上かを確かめるよう求めていたが、その結果はリポジトリに残っていない。
-- リポジトリで Node の版を指定していない理由は未記載。
+- Vercel のビルドはふだん main でしか動かず、`CONVEX_DEPLOY_KEY` も本番だけに絞る決まりなので、`vercel.json` や Node の版の変更は、マージした後の本番のビルドで初めて確かめられる([vercel.json](../../vercel.json) の `ignoreCommand`、[deployment.md](../deployment.md))。
 
 ## 開発で得た知見
 

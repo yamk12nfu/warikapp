@@ -1,5 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "installCommand": "npx --yes npm@12.2.3 ci",
   "buildCommand": "npx convex deploy --cmd 'npm run build'",
   "ignoreCommand": "echo \"VERCEL_ENV=$VERCEL_ENV REF=$VERCEL_GIT_COMMIT_REF\"; [ \"$VERCEL_GIT_COMMIT_REF\" != main ]"
 }

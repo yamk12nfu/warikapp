@@ -4,6 +4,7 @@
 
 | 日付 | 要点 | リンク |
 |---|---|---|
+| 2026-12-29 | Node を 26、CI の npm と、Vercel で部品を入れる npm を 12.2.3 に上げた | [デプロイと Node の版](deploy-node.md)、[CI の品質の関門](ci-quality-gates.md) |
 | 2026-12-29 | 依存の入れ方のページを足した(install スクリプトを止める、公開から7日待つ) | [依存の入れ方](dependency-install.md)、[CI の品質の関門](ci-quality-gates.md) |
 | 2026-12-27 | 精算をうながす通知([#122](https://github.com/yamk12nfu/warikapp/issues/122))のページを足した | [精算をうながす通知](settlement-reminder.md) |
 | 2026-12-26 | PR [#135](https://github.com/yamk12nfu/warikapp/pull/135) で既知の未対応の4件を直し、「廃止」に移した。CI のページに `parse5` の例を足した | [既知の未対応](known-gaps.md)、[CI の品質の関門](ci-quality-gates.md) |

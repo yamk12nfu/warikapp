@@ -5,7 +5,7 @@
 根拠: [.github/workflows/ci.yml](../../.github/workflows/ci.yml)(2026-12-21 に main で確認)
 
 - **いつ動くか**: すべての pull request と、main への push。同じ PR の古い実行は、新しい push で取り消される(`concurrency`)。
-- **ジョブ**: `quality-gates` の1つ。ubuntu、Node 22。
+- **ジョブ**: `quality-gates` の1つ。ubuntu。Node の版は `package.json` の `engines.node`、npm は 12.2.3([デプロイと Node の版](deploy-node.md))。
 - **手順**(この順に実行し、どれかが失敗するとそこで止まる):
 
   | 順 | コマンド | 見るもの |
