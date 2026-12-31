@@ -37,5 +37,6 @@ npx npm@12.2.3 ci          # lockfile に抜けが無いか確かめる
 
 - **7日の決まりに当たったとき**: 版を書かないと、何も言わずに7日より前の版が入る。入った版を必ず確かめる。版を書いたときは `No matching version found … with a date before …` で止まる。待てるなら7日待つ。
 - **急ぎの脆弱性修正**: その回だけ外す。`npx npm@12.2.3 install <部品>@<版> --min-release-age-exclude=<部品>`。外れるのは名前を書いた部品だけなので、一緒に出る部品もまとめて外す。Next.js なら `--min-release-age-exclude=next --min-release-age-exclude=eslint-config-next '--min-release-age-exclude=@next/*'`。理由を PR に残す。
+- **親の部品が古い版に固定しているとき**: 親を上げても直らなければ、`package.json` の `overrides` で、その親の下だけ版を上書きする。今あるのは `convex` の下の `ws` だけ(`convex` 1.52.0 までは脆弱性のある `ws` 8.23.1 に固定)。`convex` が 8.23.4 以上の `ws` を使うようになったら消す。
 - **外し忘れに注意**: OS ごとの部品(`@next/swc-*` など)が新しすぎると、npm は何も言わずに lockfile から落とす。npm 10 の `npm ci` は通ってしまい、Next.js はビルド中に本体を自分で取りに行く。npm 12 の `npm ci`(CI も同じ)なら `Missing: … from lock file` で止まる。
 - **スクリプトが要る部品を足すとき**: 中身を読み、`allowScripts` に `true` で書く。それでも `ignore-scripts` が先に効くので動かない。`.npmrc` の行を外してよいのは、CI・Vercel・手元のすべてが npm 12 になってから。1か所でも npm 10 が残っていると、そこで全部の部品のスクリプトが動く。確かめた版だけを許可するため、`"<部品>@<版>": true` と版まで書く。
