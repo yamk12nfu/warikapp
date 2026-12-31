@@ -46,6 +46,11 @@
     "typescript": "^5",
     "vitest": "^4.1.11"
   },
+  "overrides": {
+    "convex": {
+      "ws": "8.23.4"
+    }
+  },
   "allowScripts": {
     "@google/genai": false,
     "esbuild": false,
