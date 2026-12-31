@@ -23,7 +23,7 @@ $V launch          # npx convex dev --once で関数を push → next dev を po
 - Convex の関数は `convex dev --once` で dev デプロイメントに push される。`convex/` を変更したら再度 `$V launch`(起動済みなら一度 `$V cleanup`)。
 - 前提: `.env.local` に `CONVEX_DEPLOYMENT=dev:…`、`NEXT_PUBLIC_CONVEX_URL`、Clerk の `pk_test_` / `sk_test_` キーがあること(README「ローカル開発」のとおり)。
 - 新しい git worktree の `.env.local`: Claude Code が作る worktree(`claude --worktree` など)には、リポジトリ直下の `.worktreeinclude` によって元のチェックアウトから自動で写る。`.worktreeinclude` は新しい worktree 側ではなく元のチェックアウトのものが読まれるので、元のチェックアウトがこのファイルの無い古いブランチだと写らない。`git worktree add` で作った worktree にも写らない。
-- 写っていなければ、開発用の `.env.local`(上の前提どおり `dev:` / `pk_test_` / `sk_test_` のもの)に限り、持ち主の了承なしで元のチェックアウトからこの worktree の直下へ写してよい(権限は 600)。本番の値が混じる、または判断できないときは写さずに持ち主に聞く。`.env.prod` など、ほかの env ファイルは写さない。中身を証跡・ログ・PR に書かない。
+- 写っていなければ、開発用の `.env.local`(上の前提どおり `dev:` / `pk_test_` / `sk_test_` のもの)に限り、持ち主の了承なしで元のチェックアウトからこの worktree の直下へ写してよい(権限は 600)。自動で写ったものも含め、`launch`(Convex へ push する)の前に開発用の値だけかを値を表示せずに確かめ、本番の値が混じる、または判断できないときは使わずに持ち主に聞く。`.env.prod` など、ほかの env ファイルは写さない。中身を証跡・ログ・PR に書かない。
 
 ## Doctor
 
